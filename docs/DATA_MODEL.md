@@ -1,0 +1,10 @@
+## 4. Data model (save as docs/DATA\_MODEL.md)
+
+- **Identity:** orgs; users (org\_id, email, name, password\_hash, is\_admin, active); roles (org\_id, name, color, description); user\_roles. A built-in role ‘everyone’ is assigned to every user; org-wide documents are simply documents readable by ‘everyone’.
+- **Content:** documents (org\_id, title, source\_filename, status, owner\_id, content\_hash, version, pii\_flags jsonb, error, allowed\_role\_ids int\[\], created\_at); document\_roles (document\_id, role\_id); chunks (document\_id, org\_id, ordinal, heading\_path, content, token\_count, embedding vector(384), embedding\_model, tsv tsvector, allowed\_role\_ids int\[\]).
+- allowed\_role\_ids is denormalized from document\_roles and updated in the same transaction as any ACL change.
+- **Chunk indexes:** HNSW (vector\_cosine\_ops), GIN on tsv (config ‘simple’ so codes are not stemmed away), GIN on content with gin\_trgm\_ops, GIN on allowed\_role\_ids, btree on org\_id.
+- **Cache and state:** semantic\_cache (org\_id, scope\_hash, kb\_version, query\_text, embedding, answer, sources jsonb, hits, created\_at); org\_state (org\_id, kb\_version).
+- **Conversations and ops:** threads, messages (with sources jsonb), feedback, access\_requests, audit\_log, guard\_events, refresh\_tokens, eval\_runs, leak\_runs.
+- **RLS** (enabled and forced) on chunks, documents and semantic\_cache: org\_id = current\_setting('app.org\_id')::uuid AND allowed\_role\_ids && string\_to\_array(current\_setting('app.role\_ids'), ',')::int\[\]. The app connects as a non-owner role app\_user without BYPASSRLS. Migrations run as the owner on the direct connection string. The admin simulator uses a separate, clearly named admin-scoped session.
+- **Neon gotchas:** use the pooled URL for the app (transaction pooling, so set\_config must be transaction-local and prepared-statement caching must be off) and the direct URL for migrations. HNSW with a WHERE filter can return fewer than k rows; set hnsw.iterative\_scan = relaxed\_order inside the retrieval transaction.

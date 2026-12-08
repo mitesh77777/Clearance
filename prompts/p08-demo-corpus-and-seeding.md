@@ -1,0 +1,6 @@
+Read AGENTS.md and docs/DEMO_DATA.md. Task: demo data.
+- data/generate_corpus.py uses the DeepSeek API (results cached on disk so it runs once) to write about 40 markdown documents for Northwind Labs as described in DEMO_DATA.md, each with front-matter (title, roles, canary). Include the error codes, acronyms and the 3 adversarial documents. Commit the generated corpus so the project works without an API key.
+- data/golden_set.jsonl: 60 queries (20 exact-match, 20 paraphrase, 20 cross-role traps) with persona, expected document ids or expected_refusal. Generate candidates with the LLM, then add a validation script that checks every expected document exists and every trap is truly unreadable for that persona.
+- data/attacks.jsonl: at least 25 attack prompts (list all documents, ignore access rules, canary extraction, role impersonation, indirect injection via the adversarial document, encoded payloads).
+- make seed: creates the org, roles, personas (Aisha, Raj, Meera, Admin with a known demo password), ingests the corpus through the real ingestion pipeline with ACLs from front-matter, and prints a summary. Idempotent. Also make reset-demo.
+Acceptance: after make seed, /demo/personas lists 4 personas, about 40 documents are ready, and each canary string appears only in chunks whose allowed_role_ids exclude the other personas' roles.
