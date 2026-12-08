@@ -36,3 +36,5 @@ EXTRA RULES (quality guard for a fast model):
 - Read the docs/ files a prompt names by path; do not rely on memory of them.
 - docs/SSE_CONTRACT.md is the source of truth for streaming events. Backend and frontend must both follow it.
 - The leak test (canary strings) must stay green after every prompt once it exists.
+
+LLM NOTE: the provider returns both `content` and `reasoning_content` (also in streamed deltas). The LLMClient must stream and store only `content`, never show or log `reasoning_content`, and tests must cover this.
