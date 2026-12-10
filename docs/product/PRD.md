@@ -1,0 +1,104 @@
+# Clearance — Product Requirements
+
+Status: Original product brief for architecture review. Open decisions are not approved implementation choices.
+
+## Purpose and audience
+
+Clearance is a hosted, permission-aware AI knowledge desk for company policies and procedures. A small software company brings its own documents, administers a private workspace and invites colleagues without developer assistance. Employees can verify each substantive claim at its source. Document owners can turn an explicitly reported gap into better guidance. First adoption target is a finite, invite-only pilot and a separate publicly accessible fictional demo.
+
+| Actor | Job and success condition |
+|---|---|
+| Team lead / workspace owner | Set up a private workspace, publish the first useful document, invite a colleague and see that colleague receive a supported answer. |
+| Employee / member | Get an actionable answer in ordinary language, distinguish known guidance from missing detail, and verify it without losing their place. |
+| Publisher / document owner | Maintain assigned documents, control their audience, receive submitted gaps and verify that a revision answers the original question. |
+| Workspace administrator | Manage membership, invitations, teams and publishing responsibilities. Exact delegation relative to the owner remains open. |
+| Recruiter / engineering reviewer | Try synthetic personas immediately, follow the evidence and inspect reproducible retrieval results outside the customer interface. |
+
+## Access contract
+
+Membership belongs to a workspace. A workspace role controls administrative or editorial actions. Audience membership controls reading. “Everyone” means current members of that workspace. A person may belong to multiple teams. A publisher may edit assigned documents and set their audiences within their authority. Publishing privileges do not confer general access to another team's content. Administrative metadata and document readership are distinct. Resolve exceptional owner access before implementation.
+
+Resolve identity from a server-side session and current membership on every request. Constrain both keyword and vector retrieval by workspace and audience before model generation. Apply the same read policy to Library, source previews, deep links, suggestions and replay. Do not expose restricted titles, snippets, counts or hints in an answer, error or navigation. Revocation applies to future requests, including existing links. A screen already read by a user cannot be recalled. If history is later retained, define how replay/redaction works before exposing it.
+
+## Functional requirements
+
+| ID | Customer behavior and acceptance |
+|---|---|
+| A1 | A pilot customer creates an account, verifies email, names a workspace and creates a team. A sample handbook or their own text gets them to a first question. Public entry also offers a fictional demo. |
+| A2 | A member accepts an expiring, single-use invitation as the invited email address. Support sign-in, sign-out, verification, password recovery and revoked invitations. Reject stale or mismatched invitations without granting membership. |
+| P1 | Paste text or upload Markdown. Assign an owner and audience, preview and publish. Library lists readable documents with owner, audience and publication date. Assigned publishers can maintain drafts and revisions. |
+| P2 | A replacement becomes active only after indexing succeeds. Show retry on failure and keep the prior published version readable. A first publication failure leaves no searchable version. Withdrawal immediately removes access. |
+| Q1 | Accept standalone questions. Use accessible published passages to answer; cite supporting passages at claim level. Give a useful partial answer when only part is supported. With insufficient evidence, say so plainly and offer a gap submission. |
+| Q2 | A citation opens the specific version and paragraph with heading and available date metadata. Recheck access on open. Distinguish publication date from policy effective date. Never silently attribute an old claim to replacement text. |
+| G1 | User explicitly submits a gap after reviewing the question and recipient. Submitter can see their submissions; responsible owners see assigned items. Avoid automatically sharing private question history. |
+| G2 | Owner revises guidance, publishes, then reruns the question with the submitter's current access. Verification must respect both the owner's authority and the submitter's readership. Resolve the gap after review. |
+| M1 | Owner/admin can invite, manage teams, assign publishing duties, revoke invitations and remove members. Settings cover workspace details, ownership, usage limits and recent administrative changes. |
+| O1 | Enforce a daily generation budget. When AI or embeddings are unavailable, offer authorized keyword results and readable passages. Distinguish provider failure from “the handbook doesn't answer this.” |
+| D1 | Public demo uses fictional identities and data isolated from customers. Persona switching is a demo-only interaction. Public evaluation uses synthetic cases and measured results. |
+
+## Release and evidence
+
+First verify onboarding, membership isolation and publishing using two companies with identically named documents and different contents. Next verify role-scoped answers and source reopening after revocation. Then verify gap submission, revision failure/retry and end-to-end resolution. Pilot readiness also requires an outside user to onboard, working email recovery, budget enforcement, an exercised backup restore and usable degraded search. Portfolio claims should describe observed results.
+
+## Supporting product context
+
+The following expands the original brief with the previously discussed product direction. It is guidance for architecture review, not a replacement for the access contract or functional requirements.
+
+### Flagship journey
+
+An engineer who covered a weekend shift asks: “Can I claim the cab home, what receipt do I need, and who approves an exception?” The employee handbook covers eligibility and receipts; a Finance-only procedure covers exceptions. The employee gets the supported parts, each linked to its paragraph, and a clear explanation of what could not be verified. The Finance reviewer may get the additional approval guidance. The employee's interface reveals nothing about the restricted Finance document.
+
+The employee explicitly sends the unresolved question to an appropriate document owner after reviewing what will be shared. The owner publishes employee-visible guidance explaining the exception-request process and verifies that the original question can be answered appropriately under the submitter's current access. The internal approval procedure remains restricted.
+
+### Product surfaces
+
+- Public home: explain the product, try the fictional demo, and enter pilot onboarding.
+- Accounts and invitations: sign up, verify email, sign in/out, recover password, accept invitations.
+- Workspace onboarding: name workspace, create team, publish first document, ask first question, invite colleague.
+- Ask: standalone question, claim-level citations, partial/insufficient answers, source inspection, gap submission.
+- Library: browse and search readable documents.
+- Document: exact source passage, version metadata, authorized authoring and publication controls.
+- Knowledge gaps: submitted items, responsible owner inbox, revision and verification workflow.
+- People and teams: memberships, invitations, teams, publisher assignments.
+- Workspace settings: workspace details, ownership, limits and administrative activity.
+- Public evaluation: reproducible synthetic retrieval and answer-quality results, separate from customer UI.
+
+Desktop source inspection should preserve the reader's place in the answer; mobile and keyboard interactions should be accessible. Design loading, empty, error, partial, revocation and recovery states intentionally. The product should feel like a polished knowledge desk, not a generic analytics dashboard.
+
+### Scope boundaries
+
+Answering questions and improving documentation are in scope. Performing policy actions (such as approving expenses), public-web search, arbitrary tool execution, billing, enterprise SSO, broad third-party ingestion, and persistent conversation history are not initial pilot requirements. The hosted application must support multiple isolated customer workspaces; older single-company deployment suggestions are superseded by this brief.
+
+### Engineering constraints and proposed stack
+
+Solo developer; near-zero initial infrastructure budget. Development and routine tests must run without paid APIs. Prefer a modular monolith and minimize operational complexity. Proposed stack: Next.js App Router, strict TypeScript, Tailwind CSS, Radix/shadcn primitives, PostgreSQL with Neon, Drizzle, pgvector and PostgreSQL full-text search, Better Auth, Sarvam generation and embeddings through adapters, Vitest, Playwright and GitHub Actions. The stack is subject to verification and review. Do not assume free tiers, provider data-handling terms, or hosting terms are adequate for real customer use without checking.
+
+### Evaluation expectations
+
+Use a hand-reviewed synthetic benchmark covering exact policy names, paraphrases, multi-document questions, partial answers, insufficient evidence, permission-sensitive cases and adversarial documents. Compare keyword, vector and hybrid retrieval with the same corpus and questions. Separately evaluate citation validity, factual claim support and coverage of legitimately available guidance. Publish measured results with reproducibility instructions and limitations; do not invent metrics.
+
+### Open decisions for architecture review
+
+- Exceptional owner access and exact administrator delegation.
+- Editorial authority versus reading authority and audience-change rules.
+- Historical version readability and withdrawal semantics.
+- Safe gap routing and verification without cross-audience disclosure or general impersonation.
+- Pilot registration gating, demo isolation and budget abuse controls.
+- Durable indexing execution and hosting/provider suitability at zero initial cost.
+- Retention, deletion, backups and any future conversation replay/redaction policy.
+
+Do not treat these open decisions as resolved merely because an implementation would be easier with a particular choice.
+
+## Approved decisions — 10 December 2026
+
+The brief above is the original review baseline. This dated record resolves the corresponding open questions and adds release guidance. Requirement IDs A1–D1 remain the acceptance references.
+
+| Area | Approved product behavior |
+|---|---|
+| Admission and administration (A1, A2, M1) | Customer workspace creation is invite-only. Admitted owners onboard without developer assistance. Owners and delegated admins are trusted to manage access through auditable membership changes. Neither has exceptional document readership. |
+| Publishing and reading (P1, P2, Q2) | Publishers maintain assigned documents and manage audiences within explicit delegation. Hybrid indexing is the default. Publication is atomic. Employee citations open only the active, currently authorized version. Retain immutable older versions for authorized editorial access. |
+| Answers and gaps (Q1, G1, G2, O1) | Use authorized keyword search during AI or embedding outages. Verify a submitted gap under the submitter’s current readership. If the responsible owner cannot inspect all contributing evidence, the submitter reviews the result and confirms resolution. |
+| Demo and evaluation (D1) | Isolate the public synthetic demo from customers. Support budget-controlled live answers and clearly labelled recorded examples as fallback. Start with around 30 hand-reviewed English questions and publish measured results. |
+| Pilot release | Hosting suitability and external processing remain customer-release gates. Before either AI endpoint receives customer text, verify no-training settings, disclose a bounded retention period and obtain workspace-owner agreement. |
+
+The initial release is a production-grade portfolio project for one developer with zero infrastructure budget. Prioritize complete journeys, accessible design, authorization, reliable publishing, grounded answers and meaningful tests. The proposed stack is approved. See [architecture](../../ARCHITECTURE.md) for implementation contracts and [roadmap](../../PLANS.md) for acceptance gates. Hosting selection, operational retention periods, recovery targets and numeric usage limits can be settled against actual pilot conditions.
