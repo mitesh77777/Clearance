@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
-import { Wordmark } from "@/components/identity/layout";
-import { SignOut } from "@/components/identity/auth-form";
-import { WorkspaceNavigation } from "@/components/identity/workspace-nav";
-import { getWorkspace } from "@/server/identity/workspaces";
+import { WorkspaceShell } from "@/components/identity/workspace-shell";
+import { library } from "@/server/documents/documents";
+import { verifiedActor } from "@/server/identity/auth";
+import { getWorkspace, workspaceChoices } from "@/server/identity/workspaces";
 import { workspacePage } from "@/server/identity/workspace-page";
+import "./workspace.css";
 
 export default async function Layout({
   children,
@@ -15,35 +15,28 @@ export default async function Layout({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = await params;
-  const workspace = await workspacePage(
-    getWorkspace(await headers(), workspaceId),
+  const request = await headers();
+  const [workspace, { workspaces }, actor, permissions] = await workspacePage(
+    Promise.all([
+      getWorkspace(request, workspaceId),
+      workspaceChoices(request),
+      verifiedActor(request),
+      library(request, workspaceId, "", undefined),
+    ]),
   );
   return (
-    <div className="workspace-frame">
-      <a className="skip-link" href="#workspace-main">
-        Skip to content
-      </a>
-      <header className="workspace-header">
-        <div className="workspace-header-inner">
-          <Wordmark />
-          <div className="workspace-context">
-            <span className="workspace-name">{workspace.name}</span>
-            <Link href="/workspaces" prefetch={false}>
-              Switch workspace
-            </Link>
-            <SignOut />
-          </div>
-        </div>
-      </header>
-      <div className="workspace-body">
-        <WorkspaceNavigation
-          href={`/workspaces/${workspaceId}`}
-          admin={workspace.role !== "member"}
-        />
-        <main className="workspace-content" id="workspace-main" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
-    </div>
+    <WorkspaceShell
+      key={workspace.id + "/" + workspace.actorId}
+      workspace={{
+        id: workspace.id,
+        name: workspace.name,
+        role: workspace.role,
+      }}
+      choices={workspaces.map(({ id, name }) => ({ id, name }))}
+      account={actor?.name || "Account"}
+      documents={permissions.canCreate || permissions.canEdit}
+    >
+      {children}
+    </WorkspaceShell>
   );
 }

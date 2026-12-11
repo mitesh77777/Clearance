@@ -24,6 +24,12 @@ All three migrations applied to a fresh local pgvector database. All 15 unit tes
 
 All six Playwright checks passed in Chromium at 1280 × 800 and 360 × 740. The owner-to-colleague journey published different policies under the same title in two workspaces. It also checked search, Markdown preview safety, paragraph focus, denial for a workspace owner outside the audience and session access after revocation. Sign-up, People, the Library, the editor and the reader were inspected from screenshots at both widths. The formatting check, lint, TypeScript and the Next.js production build using Webpack passed locally.
 
+**Visual refinement**
+
+The public landing page and responsive workspace use the selected Clearance identity, with local Newsreader and Inter fonts. Ask now presents validated claims with inline citations and source rows, an inline desktop inspector, a phone source sheet, follow-up suggestions and a composer that stays in view. The public preview is explicitly fictional. Demo, evaluation and automated gap intake remain unreleased.
+
+Inspected Chromium captures at 1440 px and 390 px and checked reflow from 320 px to 1440 px. All six Chromium regression checks passed at 1280 × 800 and 360 × 740, covering citation activation, unavailable sources, focus return, composer visibility and workspace switching. All 15 unit tests and 10 isolated PostgreSQL tests passed, along with formatting, lint, TypeScript and the Webpack production build. The captures and browser tests used fictional data and the local deterministic adapter.
+
 **Next**
 
-Milestone 3 adds knowledge-gap submission and verification. The public landing and demo journey, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.
+Milestone 3 adds knowledge-gap submission and verification. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.

@@ -20,7 +20,28 @@ import {
   DisplayDate,
   DocumentText,
 } from "@/components/documents/document-text";
+import { Icon } from "@/components/ui/icon";
 import { inlineParts } from "@/server/documents/content";
+
+const dockedSource = "(min-width: 1240px)";
+const followUps = [
+  {
+    label: "Summarize the policy",
+    question: "Can you summarize the policy we just discussed?",
+    icon: "layers",
+  },
+  {
+    label: "Find the next steps",
+    question: "What next steps does the policy recommend?",
+    icon: "chat",
+  },
+  {
+    label: "Draft a request",
+    question:
+      "Can you draft a short request based on the policy we just discussed?",
+    icon: "file",
+  },
+] as const;
 
 const stages = {
   context: "Resolving the follow-up…",
@@ -29,8 +50,8 @@ const stages = {
 };
 const states: Partial<Record<AskResult["kind"], [string, string]>> = {
   partial: [
-    "Some details are unresolved",
-    "The published policies support the points above.",
+    "Some details couldn’t be verified",
+    "I couldn’t confirm the following from the published policies.",
   ],
   insufficient: [
     "I couldn’t find enough evidence",
@@ -45,7 +66,7 @@ const states: Partial<Record<AskResult["kind"], [string, string]>> = {
     "You can still inspect matching paragraphs from the Library.",
   ],
   changed: [
-    "Source access changed during this answer",
+    "The answer couldn’t be completed",
     "Ask again to use the currently available policies.",
   ],
   fixture: [
@@ -83,8 +104,7 @@ export function AskDesk({
   const [stage, setStage] = useState<keyof typeof stages | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const [selected, setSelected] = useState<{
-    citation: Citation;
-    number?: number;
+    key: string;
   }>();
   const [detail, setDetail] = useState<SourceDetail | null | undefined>(
     undefined,
@@ -94,10 +114,12 @@ export function AskDesk({
   const sourceRequest = useRef<AbortController | null>(null);
   const sourceDialog = useRef<HTMLDialogElement>(null);
   const sourceTrigger = useRef<HTMLButtonElement | null>(null);
-  const currentTurn = useRef<HTMLElement>(null);
+  const sourceBody = useRef<HTMLDivElement>(null);
+  const reading = useRef<HTMLDivElement>(null);
   const endpoint = "/api/ask/" + workspace;
   const library = "/workspaces/" + workspace + "/library";
   const busy = stage !== null;
+  const latest = turns.at(-1)?.result;
 
   useEffect(
     () => () => {
@@ -108,16 +130,21 @@ export function AskDesk({
   );
 
   useEffect(() => {
-    if (turns.length > 1 && stage === "retrieval") {
-      const reduced = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      currentTurn.current?.scrollIntoView({
-        behavior: reduced ? "instant" : "smooth",
-        block: "start",
-      });
+    const media = window.matchMedia(dockedSource);
+    function resize() {
+      const dialog = sourceDialog.current;
+      if (!dialog?.open) return;
+      dialog.close();
+      if (media.matches) dialog.show();
+      else dialog.showModal();
     }
-  }, [turns.length, stage]);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+
+  useEffect(() => {
+    sourceBody.current?.scrollTo({ top: 0 });
+  }, [selected, detail]);
 
   async function send(text: string, retry = false) {
     const query = text.trim();
@@ -128,6 +155,10 @@ export function AskDesk({
       : (previous?.result?.conversation ?? previous?.before);
     const request = new AbortController();
     active.current = request;
+    const scroll = reading.current;
+    const nearEnd =
+      scroll &&
+      scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 120;
     setQuestion("");
     setClaims([]);
     setStage("retrieval");
@@ -135,6 +166,11 @@ export function AskDesk({
     const requested = retry ? turns.slice(0, -1) : turns;
     const turn = { question: query, before };
     setTurns([...requested, turn]);
+    if (nearEnd && turns.length > 0)
+      window.requestAnimationFrame(() => {
+        if (scroll && active.current === request)
+          scroll.scrollTop = scroll.scrollHeight;
+      });
 
     function receive(event: AskEvent) {
       if (active.current !== request) return false;
@@ -188,7 +224,8 @@ export function AskDesk({
       }
       if (!complete) throw new Error("Answer interrupted");
     } catch {
-      if (active.current === request)
+      if (active.current === request) {
+        if (!request.signal.aborted) setQuestion((draft) => draft || query);
         setTurns([
           ...requested,
           {
@@ -196,6 +233,7 @@ export function AskDesk({
             interrupted: request.signal.aborted ? "stopped" : "failed",
           },
         ]);
+      }
     } finally {
       if (active.current === request) {
         active.current = null;
@@ -220,21 +258,27 @@ export function AskDesk({
     setQuestion("");
     setCopyStatus("");
     composer.current?.focus();
-    window.scrollTo({ top: 0, behavior: "instant" });
+    reading.current?.scrollTo({ top: 0, behavior: "instant" });
   }
 
   async function cite(
     event: MouseEvent<HTMLButtonElement>,
     citation: Citation,
-    number?: number,
   ) {
     sourceTrigger.current = event.currentTarget;
     sourceRequest.current?.abort();
     const request = new AbortController();
     sourceRequest.current = request;
-    setSelected({ citation, number });
+    setSelected({ key: sourceKey(citation) });
     setDetail(undefined);
-    sourceDialog.current?.showModal();
+    const dialog = sourceDialog.current;
+    if (dialog && !dialog.open) {
+      if (window.matchMedia(dockedSource).matches) dialog.show();
+      else dialog.showModal();
+    }
+    dialog
+      ?.querySelector<HTMLButtonElement>("header button")
+      ?.focus({ preventScroll: true });
     const query = new URLSearchParams({
       document: citation.document,
       version: citation.version,
@@ -254,6 +298,7 @@ export function AskDesk({
   }
 
   function closeSource() {
+    if (sourceDialog.current?.open) return;
     sourceRequest.current?.abort();
     sourceRequest.current = null;
     setSelected(undefined);
@@ -289,7 +334,8 @@ export function AskDesk({
       type="button"
       aria-label={"Source " + number + ": " + citation.title}
       aria-haspopup="dialog"
-      onClick={(event) => void cite(event, citation, number)}
+      aria-pressed={selected?.key === sourceKey(citation)}
+      onClick={(event) => void cite(event, citation)}
     >
       {number}
     </button>
@@ -297,11 +343,14 @@ export function AskDesk({
 
   function answer(turn: Turn, last: boolean) {
     const content = turn.result?.claims ?? (last && busy ? claims : []);
-    const citations = new Map<string, number>();
+    const citations = new Map<string, { source: Citation; number: number }>();
     for (const item of content)
       for (const source of item.sources)
         if (!citations.has(sourceKey(source)))
-          citations.set(sourceKey(source), citations.size + 1);
+          citations.set(sourceKey(source), {
+            source,
+            number: citations.size + 1,
+          });
     const status = turn.result && states[turn.result.kind];
     const unavailable =
       turn.interrupted === "stopped"
@@ -323,7 +372,10 @@ export function AskDesk({
                   <RichText text={claim.text} />
                   <span className="ask-citation-group">
                     {claim.sources.map((source) =>
-                      showCitation(source, citations.get(sourceKey(source))!),
+                      showCitation(
+                        source,
+                        citations.get(sourceKey(source))!.number,
+                      ),
                     )}
                   </span>
                 </p>
@@ -332,38 +384,78 @@ export function AskDesk({
           </div>
         )}
         {(status || unavailable) && (
-          <div className="ask-status">
-            <h3>{status?.[0] ?? unavailable}</h3>
-            {status && <p>{status[1]}</p>}
-            {!!turn.result?.unresolved?.length && (
-              <ul>
-                {turn.result.unresolved.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            )}
-            {!!turn.result?.matches.length && (
-              <ul className="ask-matches">
-                {turn.result.matches.map(({ source, excerpt }) => (
-                  <li key={sourceKey(source)}>
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={(event) => void cite(event, source)}
-                    >
-                      <strong>{source.title}</strong>
-                      <span>{excerpt}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {turn.result?.kind === "insufficient" && (
-              <Link href={library} prefetch={false}>
-                Open Library
-              </Link>
-            )}
+          <div className="ask-status" data-kind={turn.result?.kind}>
+            <Icon name="info" />
+            <div>
+              <h3>{status?.[0] ?? unavailable}</h3>
+              {status && <p>{status[1]}</p>}
+              {!!turn.result?.unresolved?.length && (
+                <ul>
+                  {turn.result.unresolved.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              )}
+              {!!turn.result?.matches.length && (
+                <ul className="ask-matches">
+                  {turn.result.matches.map(({ source, excerpt }) => (
+                    <li key={sourceKey(source)}>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={(event) => void cite(event, source)}
+                      >
+                        <strong>{source.title}</strong>
+                        <span>{excerpt}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {turn.result?.kind === "insufficient" && (
+                <Link href={library} prefetch={false}>
+                  Open Library
+                </Link>
+              )}
+            </div>
           </div>
+        )}
+        {citations.size > 0 && (
+          <section className="ask-sources" aria-label="Sources">
+            <h3>Sources ({citations.size})</h3>
+            <ul>
+              {[...citations.values()].map(({ source, number }) => (
+                <li key={sourceKey(source)}>
+                  <button
+                    type="button"
+                    className="ask-source-row"
+                    aria-haspopup="dialog"
+                    aria-pressed={selected?.key === sourceKey(source)}
+                    onClick={(event) => void cite(event, source)}
+                  >
+                    <span className="ask-document-icon">
+                      <Icon name="file" />
+                    </span>
+                    <span className="ask-source-label">
+                      <strong>{source.title}</strong>
+                      <small>
+                        {source.heading.length
+                          ? source.heading.join(" / ")
+                          : "Paragraph " + source.paragraph.slice(2)}
+                      </small>
+                    </span>
+                    <span
+                      className="ask-source-number"
+                      aria-label={"Citation " + number}
+                    >
+                      {number}
+                    </span>
+                    <Icon name="chevron" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {(turn.result || turn.interrupted) && (
           <div className="ask-answer-actions">
@@ -389,188 +481,289 @@ export function AskDesk({
   }
 
   return (
-    <div className={"ask-desk" + (turns.length ? " ask-thread" : "")}>
-      <header className="ask-toolbar">
-        <span className="ask-brand">
-          <i aria-hidden="true" /> Ask
-        </span>
-        <button type="button" className="ask-new" onClick={reset}>
-          <span aria-hidden="true">+</span> New conversation
-        </button>
-      </header>
-      {turns.length === 0 ? (
-        <section className="ask-welcome" aria-labelledby="ask-title">
-          <div className="ask-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </div>
-          <h1 id="ask-title">What do you need to know?</h1>
-          <p>
-            Ask about a policy or process. Open any citation to read the exact
-            paragraph.
-          </p>
-        </section>
-      ) : (
-        <section className="ask-transcript" aria-label="Conversation">
-          <h1 className="sr-only">Ask your handbook</h1>
-          {turns.map((turn, index) => {
-            const last = index === turns.length - 1;
-            return (
-              <article
-                key={index}
-                className="ask-turn"
-                ref={last ? currentTurn : undefined}
-              >
-                <h2 className="ask-question">{turn.question}</h2>
-                <div className="ask-response">
-                  <div className="ask-response-label">
-                    <i aria-hidden="true" /> Clearance
-                  </div>
-                  {answer(turn, last)}
-                  {last && stage && (
-                    <p className="ask-progress">
-                      <span aria-hidden="true" />
-                      {stages[stage]}
-                    </p>
-                  )}
+    <div className="ask-desk">
+      <div className="ask-column">
+        <div className="ask-reading" ref={reading}>
+          <header className="ask-toolbar">
+            <h1>Ask Clearance</h1>
+            {turns.length > 0 && (
+              <button type="button" className="ask-new" onClick={reset}>
+                New conversation
+              </button>
+            )}
+            <p>Get clear, policy-aligned answers with linked sources.</p>
+          </header>
+          {turns.length === 0 ? (
+            <section className="ask-welcome" aria-labelledby="ask-title">
+              <span className="ask-mark">
+                <Icon name="sparkle" />
+              </span>
+              <h2 id="ask-title">What do you need to know?</h2>
+              <p>
+                Ask about a policy or process. Open any citation to read the
+                exact paragraph.
+              </p>
+              {starters.length > 0 && (
+                <div className="ask-starters" aria-label="Suggested questions">
+                  {starters.map(({ label, question: prompt }) => (
+                    <button
+                      type="button"
+                      key={label}
+                      onClick={() => {
+                        setQuestion(prompt);
+                        composer.current?.focus();
+                      }}
+                    >
+                      <Icon name="chat" />
+                      <span>
+                        <strong>{label}</strong>
+                        <small>{prompt}</small>
+                      </span>
+                      <Icon name="arrow" />
+                    </button>
+                  ))}
                 </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
-      <div className="ask-input-region">
-        <form className="ask-composer" onSubmit={submit}>
-          <label className="sr-only" htmlFor="ask-question">
-            {turns.length ? "Ask a follow-up" : "Ask a question"}
-          </label>
-          <textarea
-            id="ask-question"
-            ref={composer}
-            rows={2}
-            value={question}
-            maxLength={800}
-            placeholder={
-              turns.length
-                ? "Ask a follow-up…"
-                : "Ask a question about your handbook…"
-            }
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault();
-                if (!busy) event.currentTarget.form?.requestSubmit();
+              )}
+            </section>
+          ) : (
+            <section className="ask-transcript" aria-label="Conversation">
+              {turns.map((turn, index) => {
+                const last = index === turns.length - 1;
+                const partial = turn.result?.kind === "partial";
+                const supported =
+                  !!turn.result?.claims.length ||
+                  (last && busy && claims.length > 0);
+                return (
+                  <article key={index} className="ask-turn">
+                    <div className="ask-question-line">
+                      <span className="ask-person">
+                        <Icon name="person" />
+                      </span>
+                      <h2 className="ask-question">{turn.question}</h2>
+                    </div>
+                    <div className="ask-response">
+                      <div className="ask-response-meta">
+                        <span
+                          className="ask-response-label"
+                          data-partial={partial}
+                        >
+                          <Icon name="sparkle" />{" "}
+                          {partial
+                            ? "Partial answer"
+                            : supported
+                              ? "Answer"
+                              : "Ask Clearance"}
+                        </span>
+                        {supported && (
+                          <>
+                            <span className="ask-response-tag">
+                              <Icon name="lock" /> Permission-aware
+                            </span>
+                            <span className="ask-response-tag">
+                              <Icon name="link" /> Source-linked
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {answer(turn, last)}
+                      {last && stage && (
+                        <p className="ask-progress">
+                          <span aria-hidden="true" />
+                          {stages[stage]}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          )}
+          {!busy && !!latest?.claims.length && (
+            <section
+              className="ask-followups"
+              aria-labelledby="ask-followup-title"
+            >
+              <h2 id="ask-followup-title">
+                <Icon name="sparkle" /> Try a follow-up
+              </h2>
+              <div>
+                {followUps.map(({ label, question: prompt, icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      setQuestion(prompt);
+                      composer.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <Icon name={icon} /> {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+        <div className="ask-input-region">
+          <form className="ask-composer" onSubmit={submit}>
+            <label className="sr-only" htmlFor="ask-question">
+              {turns.length ? "Ask a follow-up" : "Ask a question"}
+            </label>
+            <textarea
+              id="ask-question"
+              ref={composer}
+              rows={1}
+              value={question}
+              maxLength={800}
+              placeholder={
+                turns.length
+                  ? "Ask another question…"
+                  : "Ask about your policies…"
               }
-            }}
-          />
-          <div className="ask-composer-footer">
-            <span className="ask-shortcut">Ctrl or ⌘ + Enter</span>
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.nativeEvent.isComposing &&
+                  (event.ctrlKey ||
+                    event.metaKey ||
+                    (!event.shiftKey &&
+                      window.matchMedia("(hover: hover) and (pointer: fine)")
+                        .matches))
+                ) {
+                  event.preventDefault();
+                  if (!busy) event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
             {busy ? (
               <button
                 type="button"
                 className="ask-send ask-stop"
+                aria-label="Stop generating"
                 onClick={() => active.current?.abort()}
               >
-                Stop <span aria-hidden="true">■</span>
+                <Icon name="square" />
               </button>
             ) : (
               <button
                 type="submit"
                 className="ask-send"
+                aria-label="Ask"
                 disabled={!question.trim()}
               >
-                Ask <span aria-hidden="true">↑</span>
+                <Icon name="send" />
               </button>
             )}
-          </div>
-        </form>
-        {!turns.length && starters.length > 0 && (
-          <section className="ask-starters" aria-label="Suggested questions">
-            {starters.map(({ label, question: prompt }) => (
-              <button
-                type="button"
-                key={label}
-                onClick={() => {
-                  setQuestion(prompt);
-                  composer.current?.focus();
-                }}
-              >
-                <strong>{label}</strong>
-                <span>{prompt}</span>
-                <i aria-hidden="true">↗</i>
-              </button>
-            ))}
-          </section>
-        )}
+          </form>
+          {copyStatus && <p className="ask-copy-status">{copyStatus}</p>}
+        </div>
+        <span className="sr-only" role="status">
+          {stage
+            ? stages[stage]
+            : copyStatus ||
+              (turns.at(-1)?.result
+                ? "Response ready."
+                : turns.at(-1)?.interrupted
+                  ? "Response interrupted."
+                  : "")}
+        </span>
       </div>
-      <span className="sr-only" role="status">
-        {stage
-          ? stages[stage]
-          : copyStatus ||
-            (turns.at(-1)?.result
-              ? "Response ready."
-              : turns.at(-1)?.interrupted
-                ? "Response interrupted."
-                : "")}
-      </span>
 
       <dialog
         ref={sourceDialog}
         className="ask-source"
         aria-labelledby="ask-source-title"
         onClose={closeSource}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            window.matchMedia(dockedSource).matches
+          ) {
+            sourceDialog.current?.close();
+          }
+        }}
       >
         <header>
-          <h2 id="ask-source-title">
-            {selected?.number
-              ? "Source " + selected.number
-              : "Source paragraph"}
-          </h2>
-          <button type="button" onClick={() => sourceDialog.current?.close()}>
-            ← Back<span className="sr-only"> to conversation</span>
+          <h2 id="ask-source-title">Source preview</h2>
+          <button
+            type="button"
+            aria-label="Close source preview"
+            onClick={() => sourceDialog.current?.close()}
+          >
+            <Icon name="close" />
           </button>
         </header>
-        <div className="ask-source-body" aria-live="polite">
+        <div className="ask-source-body" ref={sourceBody} aria-live="polite">
           {detail === undefined ? (
             <p>Checking source access…</p>
           ) : detail === null ? (
-            <h3>Source unavailable</h3>
+            <div className="ask-status">
+              <Icon name="info" />
+              <p>This source is no longer available.</p>
+            </div>
           ) : (
             <>
-              <h3>{detail.title}</h3>
-              {!!detail.heading.length && (
-                <p className="ask-source-heading">
-                  {detail.heading.join(" / ")}
-                </p>
-              )}
+              <div className="ask-evidence-card">
+                <div className="ask-evidence-identity">
+                  <span className="ask-document-icon">
+                    <Icon name="file" />
+                  </span>
+                  <div>
+                    <h3>{detail.title}</h3>
+                    <p>Paragraph {detail.paragraph.slice(2)}</p>
+                  </div>
+                </div>
+                <h4>
+                  {detail.heading.length
+                    ? detail.heading.join(" / ")
+                    : "Supporting passage"}
+                </h4>
+                <DocumentText
+                  format={detail.format}
+                  anchor={detail.paragraph}
+                  blocks={[
+                    {
+                      id: detail.paragraph,
+                      kind: "paragraph",
+                      text: detail.text,
+                    },
+                  ]}
+                />
+              </div>
               <dl className="publication-metadata">
                 <div>
-                  <dt>Published</dt>
+                  <dt>
+                    <Icon name="calendar" /> Published
+                  </dt>
                   <dd>
                     <DisplayDate value={detail.published} />
                   </dd>
                 </div>
                 {detail.effective && (
                   <div>
-                    <dt>Effective</dt>
+                    <dt>
+                      <Icon name="calendar" /> Effective
+                    </dt>
                     <dd>
                       <DisplayDate value={detail.effective} />
                     </dd>
                   </div>
                 )}
+                <div>
+                  <dt>
+                    <Icon name="file" /> Version
+                  </dt>
+                  <dd className="ask-version">{detail.version}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <Icon name="lock" /> Access
+                  </dt>
+                  <dd>
+                    <span className="ask-access-tag">Available to you</span>
+                  </dd>
+                </div>
               </dl>
-              <DocumentText
-                format={detail.format}
-                anchor={detail.paragraph}
-                blocks={[
-                  {
-                    id: detail.paragraph,
-                    kind: "paragraph",
-                    text: detail.text,
-                  },
-                ]}
-              />
               <Link
                 className="quiet-link"
                 prefetch={false}

@@ -69,6 +69,17 @@ async function checkFit(page: Page) {
   ).toBe(true);
 }
 
+async function openWorkspacePage(page: Page, name: string) {
+  const drawer = page.getByRole("button", {
+    name: "Open workspace navigation",
+  });
+  if (await drawer.isVisible()) await drawer.click();
+  await page
+    .getByRole("navigation", { name: "Workspace", exact: true })
+    .getByRole("link", { name, exact: true })
+    .click();
+}
+
 test.afterAll(async () => {
   await migrator.end();
 });
@@ -130,7 +141,7 @@ test("verified founder onboards a colleague, delegates access and revokes a live
     await page.getByLabel("Team name").fill("Finance");
     await page.getByRole("button", { name: "Create team" }).click();
     await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
-    await page.getByRole("link", { name: "People", exact: true }).click();
+    await openWorkspacePage(page, "People");
     await expect(page.getByText("No invitations yet.")).toBeVisible();
     await page.getByLabel("Email address").fill(colleague);
     await page.getByRole("button", { name: "Send invitation" }).click();
@@ -177,7 +188,7 @@ test("verified founder onboards a colleague, delegates access and revokes a live
     await page.getByRole("checkbox", { name: "Finance" }).check();
     await page.getByRole("button", { name: "Save publishing access" }).click();
     await expect(page.getByText("Publishing access saved.")).toBeVisible();
-    await page.getByRole("link", { name: "Teams", exact: true }).click();
+    await openWorkspacePage(page, "Teams");
     await page
       .getByLabel("Workspace member")
       .selectOption({ label: `Jordan Patel (${colleague})` });
@@ -190,14 +201,14 @@ test("verified founder onboards a colleague, delegates access and revokes a live
       colleaguePage.getByText("Finance", { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: "People", exact: true }).click();
+    await openWorkspacePage(page, "People");
     await page.getByText("Manage Morgan Lee’s access").click();
     await page.getByRole("checkbox", { name: "Finance" }).check();
     await page.getByRole("button", { name: "Save publishing access" }).click();
     await expect(page.getByText("Publishing access saved.")).toBeVisible();
 
     const library = "/workspaces/" + workspace + "/library";
-    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await openWorkspacePage(page, "Library");
     await expect(page.getByText("The Library is empty")).toBeVisible();
     await page.getByRole("link", { name: "New document" }).click();
     await page.getByLabel("Upload file").setInputFiles({
@@ -253,7 +264,9 @@ test("verified founder onboards a colleague, delegates access and revokes a live
       path: info.outputPath("readable-library.png"),
       animations: "disabled",
     });
-    await colleaguePage.getByRole("searchbox").fill("paper receipt");
+    await colleaguePage
+      .getByRole("searchbox", { name: "Search the Library", exact: true })
+      .fill("paper receipt");
     await colleaguePage
       .getByRole("button", { name: "Search", exact: true })
       .click();
@@ -291,6 +304,9 @@ test("verified founder onboards a colleague, delegates access and revokes a live
     await expect(
       colleaguePage.getByRole("heading", { name: "What do you need to know?" }),
     ).toBeVisible();
+    await expect(
+      colleaguePage.getByRole("textbox", { name: "Ask a question" }),
+    ).toBeInViewport();
     await colleaguePage
       .getByRole("textbox", { name: "Ask a question" })
       .fill("Do I need a paper receipt?");
@@ -298,12 +314,15 @@ test("verified founder onboards a colleague, delegates access and revokes a live
       .getByRole("button", { name: "Ask", exact: true })
       .click();
     await expect(colleaguePage.getByText("Local test fixture")).toBeVisible();
+    await expect(
+      colleaguePage.getByRole("textbox", { name: "Ask a follow-up" }),
+    ).toBeInViewport();
     const citation = colleaguePage.getByRole("button", {
       name: "Source 1: Travel handbook",
     });
     await citation.focus();
     await colleaguePage.keyboard.press("Enter");
-    const panel = colleaguePage.getByRole("dialog", { name: "Source 1" });
+    const panel = colleaguePage.getByRole("dialog", { name: "Source preview" });
     await expect(panel.getByText("Linked paragraph")).toBeVisible();
     await expect(
       panel.getByRole("heading", { name: "Travel handbook" }),
@@ -311,6 +330,45 @@ test("verified founder onboards a colleague, delegates access and revokes a live
     await checkFit(colleaguePage);
     await colleaguePage.keyboard.press("Escape");
     await expect(citation).toBeFocused();
+    const row = colleaguePage
+      .getByRole("region", { name: "Sources" })
+      .getByRole("button", { name: /Travel handbook/ });
+    await row.click();
+    await expect(panel.getByText("Linked paragraph")).toBeVisible();
+    const narrow = (info.project.use.viewport?.width ?? 1280) < 768;
+    expect(await panel.evaluate((element) => element.matches(":modal"))).toBe(
+      narrow,
+    );
+    if (narrow) {
+      expect(
+        await panel.evaluate((element) =>
+          Math.round(element.getBoundingClientRect().width),
+        ),
+      ).toBe(info.project.use.viewport?.width);
+    }
+    await panel.getByRole("button", { name: "Close source preview" }).click();
+    await expect(row).toBeFocused();
+    const denyCitation = (url: URL) =>
+      url.pathname === "/api/ask/" + workspace &&
+      url.searchParams.has("paragraph");
+    await colleaguePage.route(
+      denyCitation,
+      (route) => route.fulfill({ status: 404 }),
+      { times: 1 },
+    );
+    await row.click();
+    await expect(
+      panel.getByText("This source is no longer available."),
+    ).toBeVisible();
+    await expect(panel.getByText("Linked paragraph")).toHaveCount(0);
+    await colleaguePage.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+    await colleaguePage
+      .getByRole("button", { name: "Summarize the policy" })
+      .click();
+    await expect(
+      colleaguePage.getByRole("textbox", { name: "Ask a follow-up" }),
+    ).toHaveValue(/summarize the policy/);
     await colleaguePage
       .getByRole("button", { name: "New conversation" })
       .click();
@@ -381,6 +439,28 @@ test("verified founder onboards a colleague, delegates access and revokes a live
     ).toBeVisible();
     await colleaguePage.goto(restricted);
 
+    await page.goto("/workspaces/" + otherId + "/ask");
+    await page
+      .getByRole("textbox", { name: "Ask a question" })
+      .fill("Should I use the shuttle service?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(
+      page.getByText("Evergreen staff should use the shuttle service."),
+    ).toBeVisible();
+    const switcher = page.getByRole("button", { name: /^Switch workspace/ });
+    await switcher.click();
+    await page
+      .getByRole("dialog", { name: "Your workspaces" })
+      .getByRole("link", { name: /Northwind Studio/ })
+      .click();
+    await expect(page).toHaveURL(ask);
+    await expect(
+      page.getByText("Evergreen staff should use the shuttle service."),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("textbox", { name: "Ask a question" }),
+    ).toBeEmpty();
+
     await page.goto("/workspaces/" + workspace + "/people");
     await page.getByText("Manage Jordan Patel’s access").click();
     const removal = page.getByRole("button", { name: "Remove member" });
@@ -404,14 +484,15 @@ test("verified founder onboards a colleague, delegates access and revokes a live
       colleaguePage.getByRole("heading", { name: "Page unavailable" }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: "Switch workspace" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Your workspaces" }),
-    ).toBeVisible();
+    await switcher.click();
+    const workspaces = page.getByRole("dialog", { name: "Your workspaces" });
+    await expect(workspaces).toBeVisible();
+    await workspaces.getByRole("link", { name: "Manage workspaces" }).click();
     await page.getByRole("link", { name: /northwind studio/i }).click();
     await expect(
       page.getByRole("heading", { name: "Northwind Studio" }),
     ).toBeVisible();
+    await page.getByLabel("Account menu for Morgan Lee").click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/");
     await page.goto("/forgot-password");
