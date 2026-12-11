@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf9f6;
+  --color-ink: #202824;
+  --color-muted: #46534c;
+  --color-accent: #145e55;
+  --color-selected: #e0efea;
+  --font-sans: "Source Sans 3", system-ui, sans-serif;
+  --font-reading: "Spectral", Georgia, serif;
+  --text-reading: 1.125rem;
+  --text-reading--line-height: 1.65;
+  --container-reading: 70ch;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+  ::selection {
+    background: var(--color-selected);
+    color: var(--color-ink);
+  }
+}

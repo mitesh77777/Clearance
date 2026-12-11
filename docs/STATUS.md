@@ -1,9 +1,17 @@
 # Project status
 
-**10 December 2026 · Foundation documented**
+**11 December 2026 · Milestone 1 engineering foundation implemented**
 
-The product scope and core architecture are approved for implementation. The repository contains the documentation baseline and initial design direction. Application scaffolding, implementation, deployment and measured evaluation are pending.
+The repository now has a strict Next.js App Router application, pinned Node and pnpm tooling, Tailwind design tokens, a Radix UI primitive and separate Vitest and Playwright suites. Docker runs PostgreSQL 17 with pgvector, with separate migration and runtime roles. Drizzle manages the application schema, and local AI and mail adapters support deterministic success and failure. The [README](../README.md) documents the local setup, and GitHub Actions is configured to run the checks.
 
-**Next milestone:** [Onboard two isolated workspaces and publish a handbook](../PLANS.md#1-onboard-two-isolated-workspaces-and-publish-a-handbook). Start locally with verified membership, team-scoped reading and the two-workspace isolation test, then carry the same access policy through publication and Library.
+**Local verification**
 
-**Blockers:** None for local implementation. Customer hosting, external AI processing, mail delivery, operational limits and restore targets remain [pilot release gates](../PLANS.md#5-open-the-invite-only-customer-pilot).
+Frozen-lockfile installation, formatting, lint, type checking, Drizzle migration and the production build passed on Windows. All 12 unit tests, 3 PostgreSQL integration tests and 4 Chromium checks passed. The browser checks cover desktop and narrow layouts and keyboard navigation from an unavailable route. The hosted GitHub Actions run is pending.
+
+**Remaining in Milestone 1**
+
+Build verified identity and invitations, workspace and team membership, delegated publishing, atomic publication and the readable Library. Verify the two-workspace journey and the corresponding denied paths against PostgreSQL and in Playwright. [Milestone 1 acceptance criteria](../PLANS.md#1-onboard-two-isolated-workspaces-and-publish-a-handbook)
+
+**Blockers**
+
+Local implementation can continue. Customer hosting, external AI processing, mail delivery, operational limits and restore targets remain open for the pilot. [Pilot release gates](../PLANS.md#5-open-the-invite-only-customer-pilot)
