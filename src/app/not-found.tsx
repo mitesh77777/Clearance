@@ -3,11 +3,14 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <>
-      <h1 className="mb-6 font-reading text-4xl">Page unavailable</h1>
+    <main className="unavailable">
+      <h1>Page unavailable</h1>
+      <p className="intro">
+        This page may have moved or your access may have changed.
+      </p>
       <Button asChild>
         <Link href="/">Return to Clearance</Link>
       </Button>
-    </>
+    </main>
   );
 }

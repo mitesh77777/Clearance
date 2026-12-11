@@ -7,6 +7,10 @@ export function createMailSink(unavailable = false) {
     send(message: Message) {
       if (unavailable) throw new Error("Local mail provider unavailable");
       inbox.push({ ...message });
+      if (inbox.length > 200) inbox.shift();
+    },
+    read(): Message[] {
+      return inbox.map((message) => ({ ...message }));
     },
     drain(): Message[] {
       return inbox.splice(0);

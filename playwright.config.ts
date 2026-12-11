@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
@@ -5,14 +6,18 @@ const baseURL = "http://127.0.0.1:3100";
 export default defineConfig({
   testDir: "./tests/browser",
   forbidOnly: !!process.env.CI,
+  workers: 1,
+  expect: { timeout: 15_000 },
   use: { baseURL },
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
     { name: "narrow", use: { viewport: { width: 360, height: 740 } } },
   ],
   webServer: {
-    command: "pnpm exec next start --hostname 127.0.0.1 --port 3100",
+    command:
+      "node ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100",
     url: baseURL,
+    env: { BETTER_AUTH_URL: baseURL },
     reuseExistingServer: false,
   },
 });

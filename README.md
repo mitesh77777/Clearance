@@ -16,14 +16,44 @@ Copy `.env.example` to `.env` with `cp .env.example .env` on macOS/Linux or `Cop
 ```sh
 docker compose up -d --wait db
 pnpm db:migrate
-pnpm dev
+pnpm dev --hostname 127.0.0.1
 ```
 
-Open [the local application](http://localhost:3000). Press Ctrl+C to stop Next.js. Run `docker compose stop db` to stop PostgreSQL while retaining the named data volume.
+Open [the local application](http://127.0.0.1:3000). Press Ctrl+C to stop Next.js. Run `docker compose stop db` to stop PostgreSQL while retaining the named data volume.
+
+## Onboard a local workspace
+
+Create an expiring founder approval for a synthetic email from the migration role. For example, open the database shell and enter the local migrator password from the example environment when prompted.
+
+```sh
+docker compose exec db psql -h 127.0.0.1 -U clearance_migrator -d clearance
+```
+
+```sql
+insert into clearance.founder_admission (email, expires_at)
+values ('founder@clearance.test', now() + interval '1 day');
+```
+
+Share the sign-up URL privately with the approved founder. They create an account using the approved address, verify it and create one workspace. The approval is consumed when the workspace and owner membership commit. Any existing verified account also needs its own active founder approval to create a workspace.
+
+On loopback, read messages from the [local mailbox](http://127.0.0.1:3000/api/local-mail). Sign in to the mailbox as **local** with the value of `CLEARANCE_LOCAL_MAIL_KEY` from your environment. Keep this development server bound to loopback. The mailbox is process-local, clears on restart, and exposes synthetic mail for local development and tests. It is unavailable for a non-loopback application origin.
+
+From **People**, a workspace manager can send a colleague invitation. Open the latest invitation in the recipient’s browser session, then create or sign in to the matching verified account and join. Invitation links expire after seven days. Keep the original invitation handy if account verification opens in a separate browser.
+
+In **People**, grant a publisher the intended audience, including the founder if they will publish. Open **Library → New document** to use the sample handbook, paste text or upload a UTF-8 Markdown file. Save the draft, review the saved preview and audience, then publish. Team grants allow publishing to a team. Reading also requires membership in that team.
 
 ## Database and migrations
 
 Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector and creates two local roles. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL.
+
+The Next.js Node process runs the local indexing worker using `INDEXER_DATABASE_URL`. The worker polls the durable PostgreSQL queue and resumes expired jobs on restart. Its database role can claim and finish jobs, and the web role handles tenant requests. Embeddings are deterministic synthetic vectors.
+
+If your local volume predates document publishing, add the indexing role once from a local superuser psql session before running migrations. Keep the role password in sync with the loopback-only environment file.
+
+```sql
+CREATE ROLE clearance_indexer LOGIN PASSWORD 'local-indexer' NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS;
+GRANT CONNECT ON DATABASE clearance TO clearance_indexer;
+```
 
 Define schema changes in `src/server/db/schema.ts`, run `pnpm db:generate --name <change>`, review the SQL and snapshot under `drizzle/`, then run `pnpm db:migrate`. Commit the migration and its metadata together. The initial migration creates the application schema and grants runtime usage. Table permissions and row-level policies belong with the corresponding tables.
 
@@ -42,7 +72,7 @@ pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks the public shell and keyboard navigation at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
+The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links and keyboard navigation at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
 
 ## Code layout
 
@@ -55,6 +85,6 @@ The unit suite runs independently of Docker. Database tests exercise pgvector an
 | `src/server/identity/local-mail.ts` | Process-local mail sink with explicit draining                                |
 | `tests/{unit,database,browser}/`    | Vitest and Playwright suites                                                  |
 
-The local adapters support explicit failure injection for tests. The mail sink holds messages in memory until drained or the process exits. The shell uses locally available Source Sans 3 and Spectral with system fallbacks. Development and CI require no external API credentials.
+The local adapters support explicit failure injection for tests. The mail sink holds messages in memory until drained or the process exits. The shell serves Source Sans 3 and Spectral locally with system fallbacks. Development and CI require no external API credentials.
 
 Framework setup references are the official [Next.js installation guide](https://nextjs.org/docs/app/getting-started/installation), [Tailwind Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs), [Drizzle migration guide](https://orm.drizzle.team/docs/migrations) and [Playwright CI guide](https://playwright.dev/docs/ci-intro).

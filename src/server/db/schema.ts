@@ -1,3 +1,470 @@
-import { pgSchema } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date as pgDate,
+  integer,
+  vector,
+  customType,
+  foreignKey,
+  index,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const clearance = pgSchema("clearance");
+const date = (name: string) => timestamp(name, { withTimezone: true });
+const created = () => date("created_at").notNull().defaultNow();
+
+export const user = clearance.table("auth_user", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text(),
+  createdAt: created(),
+  updatedAt: date("updated_at").notNull().defaultNow(),
+});
+
+export const session = clearance.table(
+  "auth_session",
+  {
+    id: text().primaryKey(),
+    expiresAt: date("expires_at").notNull(),
+    token: text().notNull().unique(),
+    createdAt: created(),
+    updatedAt: date("updated_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const account = clearance.table(
+  "auth_account",
+  {
+    id: text().primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: date("access_token_expires_at"),
+    refreshTokenExpiresAt: date("refresh_token_expires_at"),
+    scope: text(),
+    password: text(),
+    createdAt: created(),
+    updatedAt: date("updated_at").notNull(),
+  },
+  (table) => [
+    index().on(table.userId),
+    unique().on(table.providerId, table.accountId),
+  ],
+);
+
+export const verification = clearance.table(
+  "auth_verification",
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: date("expires_at").notNull(),
+    createdAt: created(),
+    updatedAt: date("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index().on(table.identifier)],
+);
+
+export const founderAdmission = clearance
+  .table(
+    "founder_admission",
+    {
+      email: text().primaryKey(),
+      expiresAt: date("expires_at").notNull(),
+      consumedAt: date("consumed_at"),
+    },
+    (table) => [
+      check(
+        "founder_normalized_email",
+        sql`${table.email} = lower(${table.email})`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const workspace = clearance
+  .table("workspace", {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    createdAt: created(),
+  })
+  .enableRLS();
+
+export const membership = clearance
+  .table(
+    "membership",
+    {
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      userId: text("user_id")
+        .notNull()
+        .references(() => user.id),
+      role: text({ enum: ["owner", "admin", "member"] })
+        .notNull()
+        .default("member"),
+      publishEveryone: boolean("publish_everyone").notNull().default(false),
+      createdAt: created(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId, table.userId] }),
+      index().on(table.userId),
+      check(
+        "membership_role",
+        sql`${table.role} in ('owner', 'admin', 'member')`,
+      ),
+      uniqueIndex()
+        .on(table.workspaceId)
+        .where(sql`${table.role} = 'owner'`),
+    ],
+  )
+  .enableRLS();
+
+export const team = clearance
+  .table(
+    "team",
+    {
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      id: uuid().notNull().defaultRandom(),
+      name: text().notNull(),
+      createdAt: created(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId, table.id] }),
+      uniqueIndex("team_workspace_name").on(
+        table.workspaceId,
+        sql`lower(${table.name})`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const teamMember = clearance
+  .table(
+    "team_member",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      teamId: uuid("team_id").notNull(),
+      userId: text("user_id").notNull(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId, table.teamId, table.userId] }),
+      foreignKey({
+        columns: [table.workspaceId, table.teamId],
+        foreignColumns: [team.workspaceId, team.id],
+      }).onDelete("cascade"),
+      foreignKey({
+        columns: [table.workspaceId, table.userId],
+        foreignColumns: [membership.workspaceId, membership.userId],
+      }).onDelete("cascade"),
+    ],
+  )
+  .enableRLS();
+
+export const publisherTeam = clearance
+  .table(
+    "publisher_team",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      teamId: uuid("team_id").notNull(),
+      userId: text("user_id").notNull(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId, table.teamId, table.userId] }),
+      foreignKey({
+        columns: [table.workspaceId, table.teamId],
+        foreignColumns: [team.workspaceId, team.id],
+      }).onDelete("cascade"),
+      foreignKey({
+        columns: [table.workspaceId, table.userId],
+        foreignColumns: [membership.workspaceId, membership.userId],
+      }).onDelete("cascade"),
+    ],
+  )
+  .enableRLS();
+
+export const invitation = clearance
+  .table(
+    "invitation",
+    {
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      id: uuid().notNull().defaultRandom(),
+      email: text().notNull(),
+      tokenHash: text("token_hash").notNull().unique(),
+      expiresAt: date("expires_at").notNull(),
+      consumedAt: date("consumed_at"),
+      revokedAt: date("revoked_at"),
+      createdAt: created(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId, table.id] }),
+      check(
+        "invite_normalized_email",
+        sql`${table.email} = lower(${table.email})`,
+      ),
+      uniqueIndex("one_open_invite")
+        .on(table.workspaceId, table.email)
+        .where(sql`${table.consumedAt} is null and ${table.revokedAt} is null`),
+    ],
+  )
+  .enableRLS();
+
+export const auditEvent = clearance
+  .table(
+    "audit_event",
+    {
+      id: uuid().primaryKey().defaultRandom(),
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      actorId: text("actor_id")
+        .notNull()
+        .references(() => user.id),
+      operation: text().notNull(),
+      details: jsonb()
+        .$type<Record<string, string | boolean | string[]>>()
+        .notNull(),
+      createdAt: created(),
+    },
+    (table) => [index().on(table.workspaceId, table.createdAt)],
+  )
+  .enableRLS();
+
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+
+export const document = clearance
+  .table(
+    "document",
+    {
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      id: uuid().notNull().defaultRandom(),
+      ownerId: text("owner_id")
+        .notNull()
+        .references(() => user.id),
+      createdAt: created(),
+    },
+    (t) => [primaryKey({ columns: [t.workspaceId, t.id] })],
+  )
+  .enableRLS();
+
+export const documentEditor = clearance
+  .table(
+    "document_editor",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      userId: text("user_id").notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.documentId, t.userId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId],
+        foreignColumns: [document.workspaceId, document.id],
+      }).onDelete("cascade"),
+      foreignKey({
+        columns: [t.workspaceId, t.userId],
+        foreignColumns: [membership.workspaceId, membership.userId],
+      }).onDelete("cascade"),
+    ],
+  )
+  .enableRLS();
+
+export const documentDraft = clearance
+  .table(
+    "document_draft",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      revision: integer().notNull().default(1),
+      title: text().notNull(),
+      source: text().notNull(),
+      format: text({ enum: ["text", "markdown"] }).notNull(),
+      effectiveOn: pgDate("effective_on"),
+      everyone: boolean().notNull(),
+      teamIds: uuid("team_ids").array().notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.documentId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId],
+        foreignColumns: [document.workspaceId, document.id],
+      }).onDelete("cascade"),
+      check("draft_format", sql`${t.format} in ('text', 'markdown')`),
+      check(
+        "draft_audience",
+        sql`${t.everyone} = (cardinality(${t.teamIds}) = 0)`,
+      ),
+      check(
+        "draft_bounds",
+        sql`char_length(${t.title}) between 1 and 160 and octet_length(${t.source}) between 1 and 65536 and ${t.revision} > 0`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const documentVersion = clearance
+  .table(
+    "document_version",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      id: uuid().notNull().defaultRandom(),
+      revision: integer().notNull(),
+      title: text().notNull(),
+      source: text().notNull(),
+      format: text({ enum: ["text", "markdown"] }).notNull(),
+      effectiveOn: pgDate("effective_on"),
+      blocks: jsonb().notNull(),
+      createdAt: created(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.documentId, t.id] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId],
+        foreignColumns: [document.workspaceId, document.id],
+      }).onDelete("cascade"),
+      check(
+        "version_blocks",
+        sql`jsonb_typeof(${t.blocks}) = 'array' and jsonb_array_length(${t.blocks}) > 0`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const documentPublication = clearance
+  .table(
+    "document_publication",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      versionId: uuid("version_id").notNull(),
+      everyone: boolean().notNull(),
+      teamIds: uuid("team_ids").array().notNull(),
+      publishedAt: date("published_at").notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.documentId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId, t.versionId],
+        foreignColumns: [
+          documentVersion.workspaceId,
+          documentVersion.documentId,
+          documentVersion.id,
+        ],
+      }).onDelete("cascade"),
+      check(
+        "publication_audience",
+        sql`not ${t.everyone} or cardinality(${t.teamIds}) = 0`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const documentPassage = clearance
+  .table(
+    "document_passage",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      versionId: uuid("version_id").notNull(),
+      ordinal: integer().notNull(),
+      headingPath: text("heading_path").array().notNull(),
+      paragraphIds: text("paragraph_ids").array().notNull(),
+      body: text().notNull(),
+      searchText: text("search_text").notNull(),
+      embedding: vector({ dimensions: 32 }).notNull(),
+      embeddingModel: text("embedding_model").notNull(),
+      keyword: tsvector()
+        .notNull()
+        .generatedAlwaysAs(sql`to_tsvector('english'::regconfig, search_text)`),
+    },
+    (t) => [
+      primaryKey({
+        columns: [t.workspaceId, t.documentId, t.versionId, t.ordinal],
+      }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId, t.versionId],
+        foreignColumns: [
+          documentVersion.workspaceId,
+          documentVersion.documentId,
+          documentVersion.id,
+        ],
+      }).onDelete("cascade"),
+      index("passage_keyword").using("gin", t.keyword),
+    ],
+  )
+  .enableRLS();
+
+export const indexJob = clearance
+  .table(
+    "index_job",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      documentId: uuid("document_id").notNull(),
+      versionId: uuid("version_id").notNull(),
+      requestedBy: text("requested_by")
+        .notNull()
+        .references(() => user.id),
+      status: text({
+        enum: ["queued", "indexing", "failed", "published", "superseded"],
+      })
+        .notNull()
+        .default("queued"),
+      leaseToken: uuid("lease_token"),
+      leaseUntil: date("lease_until"),
+      failure: text({ enum: ["embedding", "authority", "index"] }),
+      publishedAt: date("published_at"),
+      createdAt: created(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.documentId, t.versionId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId, t.versionId],
+        foreignColumns: [
+          documentVersion.workspaceId,
+          documentVersion.documentId,
+          documentVersion.id,
+        ],
+      }).onDelete("cascade"),
+      index("index_job_ready")
+        .on(t.createdAt)
+        .where(sql`${t.status} in ('queued', 'indexing')`),
+      check(
+        "index_job_status",
+        sql`${t.status} in ('queued', 'indexing', 'failed', 'published', 'superseded')`,
+      ),
+      check(
+        "index_job_lease",
+        sql`(${t.status} = 'indexing') = (${t.leaseToken} is not null and ${t.leaseUntil} is not null)`,
+      ),
+    ],
+  )
+  .enableRLS();

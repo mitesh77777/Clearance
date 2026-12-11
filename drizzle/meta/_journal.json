@@ -8,6 +8,20 @@
       "when": 1796969468267,
       "tag": "0000_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796970741602,
+      "tag": "0001_identity_workspace",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796972723781,
+      "tag": "0002_documents",
+      "breakpoints": true
     }
   ]
 }

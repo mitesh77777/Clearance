@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/source-sans-3/wght.css";
+import "@fontsource/spectral/latin-400.css";
+import "@fontsource/spectral/latin-500.css";
+import "@fontsource/spectral/latin-600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,9 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-paper px-6 py-16 font-sans text-base text-ink sm:py-24">
-        <main className="mx-auto max-w-reading">{children}</main>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

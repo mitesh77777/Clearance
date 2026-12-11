@@ -102,3 +102,13 @@ The brief above is the original review baseline. This dated record resolves the 
 | Pilot release | Hosting suitability and external processing remain customer-release gates. Before either AI endpoint receives customer text, verify no-training settings, disclose a bounded retention period and obtain workspace-owner agreement. |
 
 The initial release is a production-grade portfolio project for one developer with zero infrastructure budget. Prioritize complete journeys, accessible design, authorization, reliable publishing, grounded answers and meaningful tests. The proposed stack is approved. See [architecture](../../ARCHITECTURE.md) for implementation contracts and [roadmap](../../PLANS.md) for acceptance gates. Hosting selection, operational retention periods, recovery targets and numeric usage limits can be settled against actual pilot conditions.
+
+### Milestone 1 implementation record — 11 December 2026
+
+- Founder admission uses an expiring approval for one verified email address. Creating a workspace consumes that approval. A colleague invitation grants a member role when the invited email accepts within seven days.
+- Owners assign or remove the admin role and can remove admins. Owners and admins manage regular members, invitations, team membership and publishing grants. Workspace ownership transfer is deferred to the workspace settings milestone.
+- Publishing grants distinguish each named team and Everyone in the workspace. Team membership and publishing grants are managed independently.
+
+- Document owners and assigned publishers use a separate editorial view. A document assignment grants draft and version access. Publishing, replacing and withdrawing a publication also require the applicable audience grants.
+- The Library shows “Selected teams” for restricted publications. Document editors can see the proposed team names, and the reader uses the current audience and an exact version and paragraph link.
+- A draft save applies any reduction in current readership immediately. Any new audience gains access only when the replacement activates.

@@ -1,4 +1,5 @@
-type DatabaseVariable = "DATABASE_URL" | "MIGRATION_DATABASE_URL";
+type DatabaseVariable =
+  "DATABASE_URL" | "MIGRATION_DATABASE_URL" | "INDEXER_DATABASE_URL";
 
 export function databaseUrl(
   key: DatabaseVariable,
