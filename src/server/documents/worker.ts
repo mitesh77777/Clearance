@@ -1,6 +1,11 @@
 import postgres from "postgres";
-import { databaseUrl } from "../env";
+import { databaseUrl, sarvamKey } from "../env";
 import { localEmbedding } from "../ask/local-ai";
+import {
+  localEmbeddingModel,
+  sarvamEmbeddingModel,
+  sarvamEmbed,
+} from "../ask/sarvam";
 import {
   buildPassages,
   type ContentBlock,
@@ -37,23 +42,62 @@ export async function finishIndexJob(
   let failure: "authority" | "embedding" | null = job.blocks
     ? null
     : "authority";
-  let indexed: (ReturnType<typeof buildPassages>[number] & {
+  const indexed: (ReturnType<typeof buildPassages>[number] & {
     embedding: string;
   })[] = [];
+  let model = localEmbeddingModel;
   try {
-    indexed = buildPassages(job.blocks ?? [], job.format).map((passage) => ({
-      ...passage,
-      embedding: JSON.stringify(
-        embed([...passage.heading_path, passage.body].join("\n")),
-      ),
-    }));
+    if (job.blocks) {
+      const passages = buildPassages(job.blocks, job.format);
+      const key =
+        embed === localEmbedding
+          ? sarvamKey(job.workspace_id, "embedding")
+          : undefined;
+      if (key) model = sarvamEmbeddingModel;
+      for (let offset = 0; offset < passages.length; offset += 24) {
+        const batch = passages.slice(offset, offset + 24);
+        let vectors: number[][];
+        if (key) {
+          const [reservation] = await connection<{ failure: typeof failure }[]>`
+            select clearance.reserve_index_embedding(
+              ${job.workspace_id}, ${job.document_id}, ${job.version_id}, ${job.lease_token}
+            ) as failure
+          `;
+          if (!reservation) throw new Error("Missing embedding reservation");
+          if (reservation.failure) {
+            failure = reservation.failure;
+            break;
+          }
+          vectors = await sarvamEmbed(
+            key,
+            batch.map(
+              (passage) =>
+                "title: " +
+                (passage.heading_path.join(" / ").slice(0, 512) || "none") +
+                " | text: " +
+                passage.body,
+            ),
+          );
+        } else {
+          vectors = batch.map((passage) =>
+            embed([...passage.heading_path, passage.body].join("\n")),
+          );
+        }
+        indexed.push(
+          ...batch.map((passage, index) => ({
+            ...passage,
+            embedding: JSON.stringify(vectors[index]),
+          })),
+        );
+      }
+    }
   } catch {
     failure = "embedding";
   }
   const [result] = await connection<{ activated: boolean }[]>`
     select clearance.finish_index_job(
       ${job.workspace_id}, ${job.document_id}, ${job.version_id}, ${job.lease_token},
-      ${failure}, ${connection.json(indexed)}::jsonb
+      ${failure}, ${connection.json({ model, items: indexed })}::jsonb
     ) as activated
   `;
   return !!result?.activated;

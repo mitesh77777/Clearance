@@ -15,6 +15,13 @@ export async function admitFounder(email: string) {
 
 export async function removeFixtures(emails: string[], workspaces: string[]) {
   await migrator.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended('clearance.ai_usage', 0))`;
+    await tx`
+      update clearance.ai_usage total set credits = total.credits - fixture.credits
+      from (select day, sum(credits)::int as credits from clearance.ai_usage
+        where workspace_id = any(${workspaces}::uuid[]) group by day) fixture
+      where total.workspace_id is null and total.day = fixture.day
+    `;
     await tx`delete from clearance.document where workspace_id = any(${workspaces}::uuid[])`;
     await tx`delete from clearance.invitation where workspace_id = any(${workspaces}::uuid[])`;
     await tx`delete from clearance.audit_event where workspace_id = any(${workspaces}::uuid[])`;

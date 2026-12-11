@@ -1,0 +1,186 @@
+import "dotenv/config";
+import postgres from "postgres";
+import {
+  saveDocument,
+  updatePublication,
+} from "../src/server/documents/documents";
+import { databaseUrl } from "../src/server/env";
+import { auth, verifiedActor } from "../src/server/identity/auth";
+import { appOrigin } from "../src/server/identity/mail";
+
+const workspace = "35a9b3b5-17d0-4e01-8da8-5f3b74855d6b";
+const finance = "fffc9bbd-1c43-4254-8b27-69a636ed774d";
+const name = "Juniper Studio";
+const people = [
+  { name: "Morgan Lee", email: "owner@juniper.clearance.test", role: "owner" },
+  {
+    name: "Sam Rivera",
+    email: "employee@juniper.clearance.test",
+    role: "member",
+  },
+  {
+    name: "Drew Patel",
+    email: "finance@juniper.clearance.test",
+    role: "member",
+  },
+] as const;
+
+const documents = [
+  {
+    title: "On-call Travel Policy",
+    source: [
+      "## Weekend incident response",
+      "Employees on the scheduled weekend on-call rotation can claim a licensed cab for travel to or from the office when an incident requires an on-site response. The incident ticket must record the dispatch. Juniper reimburses the actual fare up to ₹1,200 each way.",
+      "## Eligibility",
+      "Routine commuting and remote-only incident response do not qualify. This employee benefit does not cover contractors. Contractors should follow the travel provisions in their statement of work.",
+    ].join("\n\n"),
+    restricted: false,
+  },
+  {
+    title: "Expense Claims Handbook",
+    source: [
+      "## Filing a claim",
+      "File qualifying on-call cab expenses under Incident Travel in the expense portal within 10 calendar days. Attach the itemised cab receipt and link the incident ticket.",
+      "## Lost receipts",
+      "First request a duplicate receipt from the cab provider. If a duplicate is unavailable, attach proof of payment, add a short note explaining why the receipt is missing, and ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement.",
+    ].join("\n\n"),
+    restricted: false,
+  },
+  {
+    title: "Contractor Travel Guide",
+    source: [
+      "## Contractor travel",
+      "For contractors, travel is reimbursable only when the statement of work permits it and the engagement lead approves the trip in writing before travel. Add the approved expense as a separate line on the next invoice and attach the receipt and written approval.",
+    ].join("\n\n"),
+    restricted: false,
+  },
+  {
+    title: "Finance Exception Desk Guide",
+    source: [
+      "## Missing weekend cab receipts",
+      "Finance may approve one missing-receipt exception per employee per quarter after matching the proof of payment to the incident ticket and obtaining a Finance lead's sign-off. Record the exception in the internal control ledger as CAB-17.",
+    ].join("\n\n"),
+    restricted: true,
+  },
+];
+
+async function seed() {
+  const origin = appOrigin();
+  const password = process.env.CLEARANCE_FIXTURE_PASSWORD;
+  if (
+    !["127.0.0.1", "localhost"].includes(new URL(origin).hostname) ||
+    !password ||
+    password.length < 12
+  ) {
+    throw new Error(
+      "Use the loopback origin and set CLEARANCE_FIXTURE_PASSWORD (12 characters minimum).",
+    );
+  }
+  const migrator = postgres(databaseUrl("MIGRATION_DATABASE_URL"), { max: 1 });
+  try {
+    const existing =
+      await migrator`select name from clearance.workspace where id = ${workspace}`;
+    if (existing.length && existing[0]?.name !== name)
+      throw new Error("Fixture workspace ID is already used.");
+    const post = (operation: string, body: object) =>
+      auth().handler(
+        new Request(origin + "/api/auth/" + operation, {
+          method: "POST",
+          headers: { Origin: origin, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+    const users: ((typeof people)[number] & {
+      id: string;
+      headers: Headers;
+    })[] = [];
+    for (const person of people) {
+      const { email } = person;
+      const found =
+        await migrator`select id from clearance.auth_user where email = ${email}`;
+      if (!found.length) {
+        await migrator`insert into clearance.founder_admission (email, expires_at)
+          values (${email}, now() + interval '1 day') on conflict (email) do nothing`;
+        const signup = await post("sign-up/email", {
+          email,
+          name: person.name,
+          password,
+        });
+        if (!signup.ok) throw new Error("Could not create a fixture account.");
+        await migrator`update clearance.auth_user set email_verified = true where email = ${email}`;
+        await migrator`delete from clearance.founder_admission where email = ${email}`;
+      }
+      const signin = await post("sign-in/email", { email, password });
+      const headers = new Headers({
+        cookie: signin.headers
+          .getSetCookie()
+          .map((value) => value.split(";")[0])
+          .join("; "),
+      });
+      const actor = signin.ok ? await verifiedActor(headers) : null;
+      if (!actor)
+        throw new Error(
+          "Could not sign in to a fixture account. Use its original fixture password.",
+        );
+      users.push({ ...person, id: actor.id, headers });
+    }
+    const [owner, , financeUser] = users;
+    if (!owner || !financeUser) throw new Error("Missing fixture participants");
+    await migrator.begin(async (tx) => {
+      await tx`insert into clearance.workspace (id, name) values (${workspace}, ${name}) on conflict do nothing`;
+      for (const user of users) {
+        await tx`insert into clearance.membership (workspace_id, user_id, role, publish_everyone)
+          values (${workspace}, ${user.id}, ${user.role}, ${user.role === "owner"}) on conflict do nothing`;
+      }
+      await tx`insert into clearance.team (workspace_id, id, name) values (${workspace}, ${finance}, 'Finance') on conflict do nothing`;
+      await tx`insert into clearance.team_member (workspace_id, team_id, user_id)
+        values (${workspace}, ${finance}, ${financeUser.id}) on conflict do nothing`;
+      await tx`insert into clearance.publisher_team (workspace_id, team_id, user_id)
+        values (${workspace}, ${finance}, ${owner.id}) on conflict do nothing`;
+    });
+    for (const document of documents) {
+      const [prior] = await migrator`select document_id, revision
+        from clearance.document_draft where workspace_id = ${workspace} and title = ${document.title}`;
+      const id =
+        prior?.document_id ??
+        (await saveDocument(owner.headers, workspace, null, null, {
+          title: document.title,
+          source: document.source,
+          format: "markdown",
+          effectiveOn: "2026-10-01",
+          audience: document.restricted ? "teams" : "everyone",
+          teams: document.restricted ? [finance] : [],
+          owner: null,
+          editors: null,
+        }));
+      const [job] = await migrator`select status from clearance.index_job j
+        join clearance.document_version v on (v.workspace_id, v.document_id, v.id) =
+          (j.workspace_id, j.document_id, j.version_id)
+        where j.document_id = ${id} and v.revision = ${prior?.revision ?? 1}`;
+      if (!job || job.status === "failed") {
+        await updatePublication(
+          owner.headers,
+          workspace,
+          id,
+          prior?.revision ?? 1,
+          job ? "retry" : "publish",
+        );
+      }
+    }
+    console.log(name + " — " + origin + "/workspaces/" + workspace + "/ask");
+    console.log("Accounts: " + people.map(({ email }) => email).join(", "));
+  } finally {
+    await migrator.end();
+  }
+}
+
+seed()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch(() => {
+    console.error(
+      "Fictional workspace setup failed. Check loopback settings, database migration and fixture password.",
+    );
+    process.exit(1);
+  });

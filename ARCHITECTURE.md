@@ -46,6 +46,8 @@ Treat source text as untrusted evidence. Request claims paired with supplied pas
 
 Reserve a bounded cost atomically before each provider call. Cap generation daily by workspace and globally, account for embedding and retry costs, and reconcile usage once. Use a separate demo allowance and visitor throttling. Keep ordinary questions and answers transient.
 
+Locally, each accepted reservation charges the maximum fixed credit amount for its bounded request, including failed calls. The UTC day ledger uses 360 credits per workspace and 1,200 globally. Query embedding costs 1 credit, a publication batch of up to 24 passages costs 2, contextual rewrite costs 6, and generation costs 12. No provider traffic is sent when a reservation is denied. The browser holds an encrypted short-lived conversation token for up to five preceding turns. It binds user questions and source references to the current actor and workspace, and the server rechecks those sources before reuse.
+
 A gap submission previews the exact question and a visible recipient, such as the owner of a readable document. Verification binds the responsible owner, saved question and original submitter to one operation. Retrieve under the submitter’s current access. Show the result to the owner only if they can inspect every contributing passage. Otherwise the submitter reviews it and confirms resolution. Recheck access on review. A departed submitter or provider failure leaves the gap unresolved.
 
 ## Demo and customer release

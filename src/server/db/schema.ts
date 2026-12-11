@@ -4,7 +4,6 @@ import {
   check,
   date as pgDate,
   integer,
-  vector,
   customType,
   foreignKey,
   index,
@@ -400,7 +399,9 @@ export const documentPassage = clearance
       paragraphIds: text("paragraph_ids").array().notNull(),
       body: text().notNull(),
       searchText: text("search_text").notNull(),
-      embedding: vector({ dimensions: 32 }).notNull(),
+      embedding: customType<{ data: string }>({
+        dataType: () => "vector",
+      })().notNull(),
       embeddingModel: text("embedding_model").notNull(),
       keyword: tsvector()
         .notNull()
@@ -419,6 +420,26 @@ export const documentPassage = clearance
         ],
       }).onDelete("cascade"),
       index("passage_keyword").using("gin", t.keyword),
+      check(
+        "passage_embedding_dimensions",
+        sql`(${t.embeddingModel} = 'local-sha256-v1' and public.vector_dims(${t.embedding}) = 32) or (${t.embeddingModel} = 'embeddinggemma-2-search-v1' and public.vector_dims(${t.embedding}) = 768)`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const aiUsage = clearance
+  .table(
+    "ai_usage",
+    {
+      day: pgDate().notNull(),
+      workspaceId: uuid("workspace_id").references(() => workspace.id, {
+        onDelete: "cascade",
+      }),
+      credits: integer().notNull(),
+    },
+    (t) => [
+      unique("ai_usage_scope").on(t.day, t.workspaceId).nullsNotDistinct(),
     ],
   )
   .enableRLS();

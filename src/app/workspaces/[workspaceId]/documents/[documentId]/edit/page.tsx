@@ -18,9 +18,10 @@ export default async function EditPage({
   params: Promise<{ workspaceId: string; documentId: string }>;
 }) {
   const { workspaceId, documentId } = await params;
-  const { draft, options, canPublish, canRead, history } = await workspacePage(
-    getDocumentEditor(await headers(), workspaceId, documentId),
-  );
+  const { draft, options, canPublish, canRead, canReindex, history } =
+    await workspacePage(
+      getDocumentEditor(await headers(), workspaceId, documentId),
+    );
   const workspace = "/workspaces/" + workspaceId;
   const base = workspace + "/documents";
   const candidate = history.find(
@@ -120,6 +121,14 @@ export default async function EditPage({
           </div>
         </div>
         <div className="publication-actions">
+          {canReindex && (
+            <ActionForm
+              action={change("reindex")}
+              label="Reindex for Ask"
+              confirmation="Queue the current text and audience with the new embedding model? Existing citations will open the new version only after you ask again."
+              focusAfter="publication-state"
+            />
+          )}
           {canPublish && failure && (
             <ActionForm action={change("retry")} label="Retry indexing" />
           )}

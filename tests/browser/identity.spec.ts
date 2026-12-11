@@ -286,6 +286,60 @@ test("verified founder onboards a colleague, delegates access and revokes a live
       page.getByRole("heading", { name: "Page unavailable" }),
     ).toBeVisible();
 
+    const ask = "/workspaces/" + workspace + "/ask";
+    await colleaguePage.goto(ask);
+    await expect(
+      colleaguePage.getByRole("heading", { name: "What do you need to know?" }),
+    ).toBeVisible();
+    await colleaguePage
+      .getByRole("textbox", { name: "Ask a question" })
+      .fill("Do I need a paper receipt?");
+    await colleaguePage
+      .getByRole("button", { name: "Ask", exact: true })
+      .click();
+    await expect(colleaguePage.getByText("Local test fixture")).toBeVisible();
+    const citation = colleaguePage.getByRole("button", {
+      name: "Source 1: Travel handbook",
+    });
+    await citation.focus();
+    await colleaguePage.keyboard.press("Enter");
+    const panel = colleaguePage.getByRole("dialog", { name: "Source 1" });
+    await expect(panel.getByText("Linked paragraph")).toBeVisible();
+    await expect(
+      panel.getByRole("heading", { name: "Travel handbook" }),
+    ).toBeVisible();
+    await checkFit(colleaguePage);
+    await colleaguePage.keyboard.press("Escape");
+    await expect(citation).toBeFocused();
+    await colleaguePage
+      .getByRole("button", { name: "New conversation" })
+      .click();
+    await expect(
+      colleaguePage.getByRole("textbox", { name: "Ask a question" }),
+    ).toBeFocused();
+    await colleaguePage
+      .getByRole("textbox", { name: "Ask a question" })
+      .fill("unmatchablezebra");
+    await colleaguePage
+      .getByRole("button", { name: "Ask", exact: true })
+      .click();
+    await expect(
+      colleaguePage.getByRole("heading", {
+        name: "I couldn’t find enough evidence",
+      }),
+    ).toBeVisible();
+    await page.goto(ask);
+    await page
+      .getByRole("textbox", { name: "Ask a question" })
+      .fill("Do I need a paper receipt?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "I couldn’t find enough evidence" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Source [0-9]/ }),
+    ).toHaveCount(0);
+
     const [other] = await migrator`
       insert into clearance.workspace (name) values ('Evergreen Studio') returning id
     `;

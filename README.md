@@ -1,6 +1,6 @@
 # Clearance
 
-Clearance is a knowledge desk for company policies. Milestone 1 starts with a single Next.js application, local PostgreSQL and deterministic development adapters. See [project status](docs/STATUS.md) for implemented scope and [the roadmap](PLANS.md) for the first customer journey.
+Clearance is a knowledge desk for company policies. Ask searches published policies and answers with citations you can inspect. See [project status](docs/STATUS.md) and [the roadmap](PLANS.md).
 
 ## Run locally
 
@@ -42,11 +42,25 @@ From **People**, a workspace manager can send a colleague invitation. Open the l
 
 In **People**, grant a publisher the intended audience, including the founder if they will publish. Open **Library → New document** to use the sample handbook, paste text or upload a UTF-8 Markdown file. Save the draft, review the saved preview and audience, then publish. Team grants allow publishing to a team. Reading also requires membership in that team.
 
+## Try live Ask with Juniper Studio
+
+On the loopback server, set the optional Sarvam values from `.env.example` in your ignored `.env`. Choose a fixture password of at least 12 characters, then seed the accounts and queue the fictional policies.
+
+```sh
+pnpm exec tsx scripts/seed-fictional.ts
+```
+
+Start or restart the app so its worker can publish the queued documents. Sign in as `employee@juniper.clearance.test`, `owner@juniper.clearance.test` or `finance@juniper.clearance.test` using the password you set. Choose **Juniper Studio → Ask**. The Finance account can inspect the Finance-only exception guide. Try asking about cab eligibility, then follow up with “What if I lost the receipt?” or “Does that apply to contractors?”
+
+The two Sarvam operations are independently enabled for the configured fictional workspace. Ask uses DeepSeek V4.1 Flash through Chat Completions V2 and EmbeddingGemma 2’s 768-dimensional retrieval vectors. Outside the live fixture, Ask offers authorized keyword matches by default. Browser tests opt into a labelled deterministic adapter. [Generation model](https://docs.sarvam.ai/api/token-factory/models/deepseek-v4.1-flash-1017) · [Embedding model](https://docs.sarvam.ai/api/token-factory/models/embeddinggemma-2)
+
+For an existing publication with the legacy local index in the fictional workspace, open its editor and choose **Reindex for Ask**. This queues the saved publication through the same atomic path as a replacement. The old version stays readable while the job runs, and old citations become stale when the new version activates. If a newer draft exists, review and publish the draft through the ordinary flow.
+
 ## Database and migrations
 
 Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector and creates two local roles. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL.
 
-The Next.js Node process runs the local indexing worker using `INDEXER_DATABASE_URL`. The worker polls the durable PostgreSQL queue and resumes expired jobs on restart. Its database role can claim and finish jobs, and the web role handles tenant requests. Embeddings are deterministic synthetic vectors.
+The Next.js Node process runs the local indexing worker using `INDEXER_DATABASE_URL`. The worker polls the durable PostgreSQL queue and resumes expired jobs on restart. Its database role can claim and finish jobs, and the web role handles tenant requests. Index rows record a versioned embedding model and enforce its dimension. Exact vector search uses only compatible embeddings.
 
 If your local volume predates document publishing, add the indexing role once from a local superuser psql session before running migrations. Keep the role password in sync with the loopback-only environment file.
 

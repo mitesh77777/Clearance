@@ -17,7 +17,11 @@ export default defineConfig({
     command:
       "node ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100",
     url: baseURL,
-    env: { BETTER_AUTH_URL: baseURL },
+    env: {
+      BETTER_AUTH_URL: baseURL,
+      CLEARANCE_EMBEDDINGS: "local",
+      CLEARANCE_GENERATION: "fixture",
+    },
     reuseExistingServer: false,
   },
 });

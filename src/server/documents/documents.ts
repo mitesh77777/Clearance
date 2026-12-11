@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { sarvamKey } from "../env";
+import { sarvamEmbeddingModel } from "../ask/sarvam";
 import {
   asActor,
   currentRole,
@@ -118,11 +120,24 @@ export async function updatePublication(
 ) {
   const workspaceId = workspaceKey(workspace);
   const documentId = workspaceKey(target);
-  const operation = z.enum(["publish", "retry", "withdraw"]).safeParse(action);
+  const operation = z
+    .enum(["publish", "retry", "withdraw", "reindex"])
+    .safeParse(action);
   if (!revision.safeParse(expected).success || !operation.success)
     throw new DocumentError("invalid");
   return asActor(headers, workspaceId, async (tx) => {
     try {
+      if (operation.data === "reindex") {
+        if (!sarvamKey(workspaceId, "embedding"))
+          throw new DocumentError("denied");
+        const [job] = await tx.execute<{ queued: boolean }>(sql`
+          select clearance.reindex_publication(
+            ${documentId}::uuid, ${expected}, ${sarvamEmbeddingModel}, true
+          ) as queued
+        `);
+        if (!job?.queued) throw new DocumentError("conflict");
+        return;
+      }
       let blocks: ContentBlock[] | null = null;
       if (operation.data === "publish") {
         const [draft] = await tx.execute<{
@@ -344,12 +359,24 @@ export async function getDocumentEditor(
     const [access] = await tx.execute<{ readable: boolean }>(sql`
       select clearance.can_read_publication(${workspaceId}::uuid, ${documentId}::uuid) as readable
     `);
+    const reindex =
+      canPublish &&
+      options.publication &&
+      sarvamKey(workspaceId, "embedding") &&
+      (
+        await tx.execute<{ allowed: boolean }>(sql`
+        select clearance.reindex_publication(
+          ${documentId}::uuid, ${draft.revision}, ${sarvamEmbeddingModel}, false
+        ) as allowed
+      `)
+      )[0]?.allowed;
     return {
       options,
       draft,
       history: [...history],
       canPublish,
       canRead: access?.readable ?? false,
+      canReindex: !!reindex,
     };
   });
 }

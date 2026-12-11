@@ -1,7 +1,10 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { afterAll, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { afterAll, expect, it, vi } from "vitest";
+import { ask, inspectSource } from "../../src/server/ask/answer";
+import { retrieve } from "../../src/server/ask/retrieval";
 import { localEmbedding } from "../../src/server/ask/local-ai";
 import {
   getDocumentEditor,
@@ -21,6 +24,7 @@ import { databaseUrl } from "../../src/server/env";
 import { auth, verifiedActor } from "../../src/server/identity/auth";
 import { appOrigin } from "../../src/server/identity/mail";
 import {
+  asActor,
   createWorkspace,
   getWorkspace,
   manageWorkspace,
@@ -103,6 +107,108 @@ function draft(
   };
 }
 
+it("makes atomic worst-case reservations at the workspace limit", async () => {
+  const owner = await person("Budget");
+  const workspace = await create(owner.headers, "Budget fixture");
+  const calls = await Promise.all(
+    Array.from({ length: 32 }, () =>
+      asActor(owner.headers, workspace, async (tx) => {
+        const [row] = await tx.execute<{ allowed: boolean }>(
+          sql`select clearance.reserve_ask('answer') as allowed`,
+        );
+        return row?.allowed;
+      }),
+    ),
+  );
+  expect(calls.filter(Boolean)).toHaveLength(30);
+  const meter =
+    await migrator`select credits from clearance.ai_usage where workspace_id = ${workspace}`;
+  expect(meter[0]?.credits).toBe(360);
+  await expect(
+    runtime`select clearance.charge_ai(${workspace}, 1)`,
+  ).rejects.toMatchObject({ code: "42501" });
+  expect(
+    (await runtime`select clearance.reserve_ask('answer') as allowed`)[0]
+      ?.allowed,
+  ).toBe(false);
+});
+
+it("reindexes an existing publication atomically and excludes incompatible vectors", async () => {
+  const owner = await person("Reindex");
+  const workspace = await create(owner.headers, "Embedding fixture");
+  await manageWorkspace(owner.headers, workspace, {
+    operation: "publisher.update",
+    userId: owner.id,
+    everyone: true,
+    teams: [],
+  });
+  const body = "A weekend cab claim requires an itemised receipt.";
+  const reference = await saveDocument(
+    owner.headers,
+    workspace,
+    null,
+    null,
+    draft(body),
+  );
+  await updatePublication(owner.headers, workspace, reference, 1, "publish");
+  const initial = await takeJob();
+  expect(await finishIndexJob(indexer, initial)).toBe(true);
+  const old = {
+    document: reference,
+    version: initial.version_id,
+    paragraph: "p-1",
+  };
+  const values = [1, ...new Array<number>(767).fill(0)];
+  const currentModel = { model: "embeddinggemma-2-search-v1", values };
+
+  vi.stubEnv("CLEARANCE_EMBEDDINGS", "sarvam");
+  vi.stubEnv("CLEARANCE_FICTIONAL_WORKSPACE", workspace);
+  vi.stubEnv("SARVAM_API_KEY", "sk_fixture");
+  try {
+    expect(
+      (await getDocumentEditor(owner.headers, workspace, reference)).canReindex,
+    ).toBe(true);
+    await updatePublication(owner.headers, workspace, reference, 1, "reindex");
+    const queued = await takeJob();
+    expect(await inspectSource(owner.headers, workspace, old)).toMatchObject({
+      text: body,
+    });
+    expect(
+      await asActor(owner.headers, workspace, (tx) =>
+        retrieve(tx, workspace, "xyz", currentModel),
+      ),
+    ).toEqual([]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+    expect(await finishIndexJob(indexer, queued)).toBe(false);
+    expect(await inspectSource(owner.headers, workspace, old)).toMatchObject({
+      text: body,
+    });
+    await updatePublication(owner.headers, workspace, reference, 2, "retry");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          model: "embeddinggemma-2",
+          data: [{ index: 0, embedding: values }],
+        }),
+      ),
+    );
+    expect(await finishIndexJob(indexer, await takeJob())).toBe(true);
+    expect(await inspectSource(owner.headers, workspace, old)).toBeUndefined();
+    expect(
+      await asActor(owner.headers, workspace, (tx) =>
+        retrieve(tx, workspace, "xyz", currentModel),
+      ),
+    ).toMatchObject([{ source: { document: reference }, excerpt: body }]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
 async function takeJob() {
   const job = await claimIndexJob(indexer);
   if (!job) throw new Error("Expected an indexing job.");
@@ -178,7 +284,17 @@ it(
     expect(await finishIndexJob(indexer, await takeJob())).toBe(true);
     expect(await finishIndexJob(indexer, await takeJob())).toBe(true);
 
+    const vector = {
+      model: "local-sha256-v1",
+      values: localEmbedding(
+        "Receipts\nNorthwind reimbursement requires a paper receipt.",
+      ),
+    };
     for (const actor of [north, admin, reader]) {
+      const denied = await asActor(actor.headers, first, (tx) =>
+        retrieve(tx, first, "paper receipt", vector),
+      );
+      expect(denied).toEqual([]);
       for (const search of ["", "Travel Handbook", "paper receipt"]) {
         const result = await library(actor.headers, first, search, undefined);
         expect(result.documents).toEqual([]);
@@ -229,11 +345,132 @@ it(
       owner_name: "North",
     });
     const v = result.documents[0]!.version_id;
+    const evidence = await asActor(reader.headers, first, (tx) =>
+      retrieve(tx, first, "misspelling", vector),
+    );
+    expect(evidence).toEqual([
+      {
+        source: {
+          document: a,
+          version: v,
+          paragraph: "p-1",
+          title: "Travel Handbook",
+          heading: ["Receipts"],
+        },
+        excerpt: "Northwind reimbursement requires a paper receipt.",
+      },
+    ]);
+    const reference = evidence[0]!.source;
+    await expect(
+      inspectSource(reader.headers, second, reference),
+    ).rejects.toMatchObject({ reason: "unavailable" });
     const doc = await readDocument(reader.headers, first, a, v);
     expect(doc).toMatchObject({
       stale: false,
       blocks: [{ id: "h-1", text: "Receipts" }, { id: "p-1" }],
     });
+
+    const requests: string[] = [];
+    vi.stubEnv("CLEARANCE_GENERATION", "sarvam");
+    vi.stubEnv("CLEARANCE_EMBEDDINGS", "local");
+    vi.stubEnv("CLEARANCE_FICTIONAL_WORKSPACE", first);
+    vi.stubEnv("SARVAM_API_KEY", "sk_fixture");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, options: RequestInit) => {
+        const input = String(options.body);
+        requests.push(input);
+        if (!JSON.parse(input).stream) {
+          return Response.json({
+            choices: [
+              {
+                finish_reason: "stop",
+                message: { content: "paper receipt reimbursement" },
+              },
+            ],
+          });
+        }
+        const text = [
+          JSON.stringify({
+            type: "claim",
+            kind: "paragraph",
+            text: "Keep the paper receipt.",
+            sources: [1],
+          }),
+          JSON.stringify({
+            type: "end",
+            unresolved: ["What if the receipt is missing?"],
+          }),
+        ].join("\n");
+        return new Response(
+          "data: " +
+            JSON.stringify({
+              choices: [{ delta: { content: text }, finish_reason: "stop" }],
+            }) +
+            "\n\ndata: [DONE]\n\n",
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }),
+    );
+    const controller = new AbortController();
+    const run = (question: string, conversation?: string) =>
+      ask(
+        reader.headers,
+        first,
+        { question, conversation },
+        controller.signal,
+        () => {},
+      );
+    let context: string | undefined;
+    try {
+      const firstAnswer = await run("Which receipt do I need?");
+      expect(firstAnswer.kind).toBe("partial");
+      expect(firstAnswer.claims[0]?.sources).toEqual([reference]);
+      context = firstAnswer.conversation;
+      expect((await run("What about a copy?", context)).kind).toBe("partial");
+      expect(requests).toHaveLength(3);
+      expect(requests.join(" ")).toContain("Northwind reimbursement");
+      expect(requests.join(" ")).not.toContain("Evergreen");
+      expect(requests.slice(1).join(" ")).not.toContain(
+        "Keep the paper receipt.",
+      );
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          const content =
+            JSON.stringify({
+              type: "claim",
+              kind: "paragraph",
+              text: "Invented receipt procedure.",
+              sources: [999],
+            }) + "\n";
+          return new Response(
+            "data: " +
+              JSON.stringify({
+                choices: [{ delta: { content }, finish_reason: "stop" }],
+              }) +
+              "\n\ndata: [DONE]\n\n",
+            { headers: { "content-type": "text/event-stream" } },
+          );
+        }),
+      );
+      const invalid = await run("paper receipt");
+      expect(invalid.kind).toBe("unavailable");
+      expect(invalid.claims).toHaveLength(0);
+      expect(invalid.matches[0]?.source).toEqual(reference);
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("invalid", { status: 503 })),
+      );
+      const fallback = await run("paper receipt");
+      expect(fallback.kind).toBe("unavailable");
+      expect(fallback.matches[0]?.source).toEqual(reference);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
 
     await runtime.begin(async (tx) => {
       await tx`select set_config('clearance.actor', ${reader.id}, true), set_config('clearance.workspace', ${first}, true)`;
@@ -285,6 +522,21 @@ it(
       teamId: finance,
       enabled: false,
     });
+    expect(
+      await inspectSource(reader.headers, first, reference),
+    ).toBeUndefined();
+    // Denied sources and another tenant cannot be reopened when replaying a turn.
+    expect(
+      (
+        await ask(
+          reader.headers,
+          first,
+          { question: "What about a copy?", conversation: context },
+          controller.signal,
+          () => {},
+        )
+      ).matches,
+    ).toEqual([]);
     await expect(
       readDocument(reader.headers, first, a, v),
     ).rejects.toMatchObject({ reason: "unavailable" });

@@ -112,3 +112,9 @@ The initial release is a production-grade portfolio project for one developer wi
 - Document owners and assigned publishers use a separate editorial view. A document assignment grants draft and version access. Publishing, replacing and withdrawing a publication also require the applicable audience grants.
 - The Library shows “Selected teams” for restricted publications. Document editors can see the proposed team names, and the reader uses the current audience and an exact version and paragraph link.
 - A draft save applies any reduction in current readership immediately. Any new audience gains access only when the replacement activates.
+
+### Milestone 2 approved extension — 11 December 2026
+
+- Ask supports temporary follow-ups, comparisons, summaries and drafting. Every turn retrieves fresh evidence under current readership. Prior user questions and revalidated source references can guide retrieval. Generated answers are never used as evidence. Workspace and identity changes clear the conversation.
+- Live output is delivered as individual, citation-validated claims. Unresolved questions and degraded search have separate states. Copying a draft returns the draft text for the reader to review and send.
+- Local live AI is scoped to an explicitly configured fictional workspace. Knowledge gaps, the public demo and customer deployment remain under their existing release milestones.

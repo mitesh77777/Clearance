@@ -30,8 +30,9 @@ export function WorkspaceNavigation({
   return (
     <nav className="workspace-nav" aria-label="Workspace">
       <div className="nav-group">
-        {navLink(href, "Overview")}
+        {navLink(href + "/ask", "Ask")}
         {navLink(href + "/library", "Library")}
+        {navLink(href, "Overview")}
       </div>
       {admin && (
         <div className="nav-group">

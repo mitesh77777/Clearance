@@ -108,7 +108,7 @@ export function parseDocument(
 
 const passageLimit = 1200;
 
-function splitLongText(text: string) {
+export function splitLongText(text: string) {
   const fragments: string[] = [];
   let remaining = text.trim();
   while (remaining.length > passageLimit) {
