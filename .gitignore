@@ -4,6 +4,7 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
+!.env.demo.example
 test-results/
 playwright-report/
 coverage/

@@ -40,6 +40,11 @@ export type AskResult = {
   matches: Match[];
   unresolved?: string[];
   conversation?: string;
+  // A labelled recorded answer used only by the public demo when live AI is
+  // unavailable or the demo budget is exhausted.
+  recorded?: { reason: "unavailable" | "budget"; label: string };
+  // Recorded examples the visitor can try for the selected demo persona.
+  examples?: { label: string; question: string }[];
 };
 
 export type AskEvent =

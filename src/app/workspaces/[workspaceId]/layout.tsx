@@ -3,6 +3,11 @@ import { headers } from "next/headers";
 import { WorkspaceShell } from "@/components/identity/workspace-shell";
 import { library } from "@/server/documents/documents";
 import { verifiedActor } from "@/server/identity/auth";
+import {
+  demoPersonaForEmail,
+  demoSession,
+  publicDemoPersonas,
+} from "@/server/identity/local-demo";
 import { getWorkspace, workspaceChoices } from "@/server/identity/workspaces";
 import { workspacePage } from "@/server/identity/workspace-page";
 import "./workspace.css";
@@ -24,6 +29,16 @@ export default async function Layout({
       library(request, workspaceId, "", undefined),
     ]),
   );
+  const demo = demoSession();
+  const isDemo =
+    !!demo &&
+    workspace.id === demo.workspace &&
+    (demo.kind === "public" || workspace.isDemo);
+  const persona = demoPersonaForEmail(actor?.email) ?? "visitor";
+  const personas =
+    demo?.kind === "public"
+      ? publicDemoPersonas.map(({ id, name }) => ({ id, name }))
+      : [];
   return (
     <WorkspaceShell
       key={workspace.id + "/" + workspace.actorId}
@@ -36,6 +51,7 @@ export default async function Layout({
       account={actor?.name || "Account"}
       documents={permissions.canCreate || permissions.canEdit}
       gaps={!workspace.isDemo}
+      demo={isDemo ? { persona, personas } : undefined}
     >
       {children}
     </WorkspaceShell>

@@ -64,6 +64,26 @@ The sixth migration applied to the local pgvector database. All 17 unit tests an
 
 All 10 Chromium checks passed at 1280 × 800 and 360 × 740, including the complete registration → verification → workspace → team → invitation → publication → first answer journey, invitation revocation taking effect on the next request, and the settings, rename, ownership transfer and activity checks. Formatting, lint, TypeScript and the production build passed. [README](../README.md#try-the-complete-customer-journey-locally) lists the manual steps for the same journey.
 
+**Milestone 4 public demo**
+
+The public demo is a separate deployment of the same application with its own database, three database roles, origin, session secret and cookie prefix. The demo database is `clearance_demo`; the customer roles have no CONNECT privilege on it, and the demo roles have no CONNECT privilege on the customer database. The demo app role is read-only for workspace data: it can read the synthetic publications and execute only the demo budget, rate-limit and read functions. It cannot create a workspace, accept an invitation, publish, edit, submit a gap or execute the customer Ask reservation.
+
+The landing page offers **Try the demo** without registration. The entry signs in a disposable visitor account, sets a signed visitor key and opens Ask. The demo-only persona switch replaces the session between the seeded Visitor, Employee, Finance and Owner accounts. Switching clears the previous answer because the Ask desk is keyed by workspace and actor, and the conversation token is bound to the actor. The Finance persona can read the restricted exception guide; the Employee and Owner personas cannot, and their answers never cite it.
+
+Live Sarvam answers, follow-ups and interactive citations work in the demo. When live AI is unavailable or the demo budget is exhausted, the demo serves hand-reviewed recorded examples for the selected persona. Each recorded example resolves its citations against the current synthetic publication under the visitor’s readership; if a cited passage is not readable, the example is withheld. Arbitrary questions fall back to authorized keyword matches and a list of recorded examples.
+
+The demo has its own daily budget (360 workspace credits, 900 global credits), a 40-credit visitor daily limit, a 60-credit ten-minute visitor window, a 30-request ten-minute visitor limit and a 20-entry ten-minute address limit. The limits are enforced in PostgreSQL before any provider call. The visitor key is a signed HttpOnly cookie; the address is stored only as an HMAC. The demo never sends customer text or production credentials to a provider.
+
+**Milestone 4 public demo verification**
+
+The seventh migration applied to the local customer and demo databases. All 23 unit tests and 17 database tests passed, including the demo entry, request and visitor budget limits and direct runtime-role denial. The production build passed. The demo browser test passed at 1280 × 800 and 360 × 740: one-click entry, recorded fallback, citation inspection, Finance restricted citation, Employee partial answer without the restricted title, persona switching clearing the previous answer, Ask/Library-only navigation and closed registration. The live demo was exercised separately with Sarvam: the visitor received a five-claim answer with working citations, the Finance persona received the CAB-17 exception guidance, and the Employee and Owner personas received only public guidance.
+
+Both fallback reasons were exercised. With the deterministic adapter disabled, the demo served the labelled recorded example with reason `unavailable`. With live adapters enabled and the workspace ledger at its 360-credit limit, the demo served the recorded example with reason `budget`, and the denied reservation charged no additional credits. An unrelated question returned authorized keyword matches and the persona’s recorded examples instead of an invented answer.
+
+The demo database was seeded with four fictional policies and six 768-dimensional Sarvam passages. The demo app role could read the synthetic publications and execute the demo functions, but direct calls to `save_document`, `change_publication`, `create_workspace` and `reserve_ask` were denied. The demo app role could not connect to the customer database, and the customer app role could not connect to the demo database.
+
+The existing loopback demo and customer application were rechecked on the new build. The loopback entry still signs in the disposable Juniper Studio member, Ask still returns a live cited answer, the demo-only persona route stays unavailable there, and customer registration remains gated.
+
 **Next**
 
-Milestone 3 is complete locally. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.
+Milestone 3 and the isolated public demo are complete locally. The measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace and the isolated demo database until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.

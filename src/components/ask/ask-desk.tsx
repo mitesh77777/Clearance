@@ -81,7 +81,7 @@ type Turn = {
   question: string;
   before?: string;
   result?: AskResult;
-  interrupted?: "stopped" | "failed";
+  interrupted?: "stopped" | "failed" | "limited" | "expired";
 };
 
 function RichText({ text }: { text: string }) {
@@ -98,11 +98,13 @@ export function AskDesk({
   starters,
   canSubmitGap,
   recipients,
+  demo = false,
 }: {
   workspace: string;
   starters: { label: string; question: string }[];
   canSubmitGap: boolean;
   recipients: GapRecipient[];
+  demo?: boolean;
 }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -208,6 +210,16 @@ export function AskDesk({
         body: JSON.stringify({ question: query, conversation: before }),
         signal: request.signal,
       });
+      if (response.status === 429) {
+        setQuestion((draft) => draft || query);
+        setTurns([...requested, { ...turn, interrupted: "limited" }]);
+        return;
+      }
+      if (response.status === 403 && demo) {
+        setQuestion((draft) => draft || query);
+        setTurns([...requested, { ...turn, interrupted: "expired" }]);
+        return;
+      }
       if (!response.ok || !response.body) throw new Error("Answer unavailable");
       const reader = response.body
         .pipeThrough(new TextDecoderStream())
@@ -382,13 +394,24 @@ export function AskDesk({
             source,
             number: citations.size + 1,
           });
-    const status = turn.result && states[turn.result.kind];
+    const status: [string, string] | undefined = turn.result?.recorded
+      ? [
+          "Recorded example",
+          turn.result.recorded.reason === "budget"
+            ? "The demo’s live AI budget is exhausted, so this is a recorded example from the sample policies."
+            : "Live AI is unavailable, so this is a recorded example from the sample policies.",
+        ]
+      : turn.result && states[turn.result.kind];
     const unavailable =
       turn.interrupted === "stopped"
         ? "Generation stopped."
         : turn.interrupted === "failed"
           ? "The answer couldn’t be completed. Try again."
-          : "";
+          : turn.interrupted === "limited"
+            ? "The demo is receiving too many requests. Try again shortly."
+            : turn.interrupted === "expired"
+              ? "Your demo session expired. Reopen the demo to continue."
+              : "";
     return (
       <>
         {content.length > 0 && (
@@ -415,7 +438,10 @@ export function AskDesk({
           </div>
         )}
         {(status || unavailable) && (
-          <div className="ask-status" data-kind={turn.result?.kind}>
+          <div
+            className="ask-status"
+            data-kind={turn.result?.recorded ? "recorded" : turn.result?.kind}
+          >
             <Icon name="info" />
             <div>
               <h3>{status?.[0] ?? unavailable}</h3>
@@ -442,6 +468,31 @@ export function AskDesk({
                     </li>
                   ))}
                 </ul>
+              )}
+              {!!turn.result?.examples?.length && (
+                <div className="ask-recorded-examples">
+                  <p>Try a recorded example:</p>
+                  <ul>
+                    {turn.result.examples.map((example) => (
+                      <li key={example.question}>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void send(example.question)}
+                        >
+                          {example.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {turn.interrupted === "expired" && (
+                <form action="/demo" method="post">
+                  <button type="submit" className="gap-trigger">
+                    Reopen the demo <span aria-hidden="true">→</span>
+                  </button>
+                </form>
               )}
               {canSubmitGap &&
                 !busy &&
@@ -548,6 +599,13 @@ export function AskDesk({
                 Ask about a policy or process. Open any citation to read the
                 exact paragraph.
               </p>
+              {demo && (
+                <p className="ask-demo-note">
+                  <Icon name="lock" /> Fictional demo. Answers use sample
+                  company policies, and switching persona changes what you can
+                  read.
+                </p>
+              )}
               {starters.length > 0 && (
                 <div className="ask-starters" aria-label="Suggested questions">
                   {starters.map(({ label, question: prompt }) => (
@@ -591,13 +649,16 @@ export function AskDesk({
                         <span
                           className="ask-response-label"
                           data-partial={partial}
+                          data-recorded={Boolean(turn.result?.recorded)}
                         >
                           <Icon name="sparkle" />{" "}
-                          {partial
-                            ? "Partial answer"
-                            : supported
-                              ? "Answer"
-                              : "Ask Clearance"}
+                          {turn.result?.recorded
+                            ? "Recorded example"
+                            : partial
+                              ? "Partial answer"
+                              : supported
+                                ? "Answer"
+                                : "Ask Clearance"}
                         </span>
                         {supported && (
                           <>

@@ -177,6 +177,9 @@ test("onboards a customer, publishes the first document and transfers ownership"
     await page.getByLabel("Email address").fill(revoked);
     await page.getByRole("button", { name: "Send invitation" }).click();
     await expect(page.getByText("Invitation sent.")).toBeVisible();
+    // Wait for the revalidated list so the revoke control belongs to the new
+    // invitation rather than the colleague's accepted one.
+    await expect(page.getByText(revoked, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Revoke invitation" }).click();
     const revokeDialog = page.getByRole("dialog");
     await expect(revokeDialog).toBeVisible();

@@ -8,6 +8,7 @@ import {
   WorkspaceError,
   type Transaction,
 } from "../identity/workspaces";
+import { demoSeed } from "../identity/local-demo";
 import {
   parseDocument,
   type ContentBlock,
@@ -93,7 +94,8 @@ export async function saveDocument(
   ) {
     throw new DocumentError("invalid");
   }
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo && !demoSeed()) throw new DocumentError("denied");
     try {
       const [row] = await tx.execute<{ id: string }>(sql`
         select clearance.save_document(
@@ -125,7 +127,8 @@ export async function updatePublication(
     .safeParse(action);
   if (!revision.safeParse(expected).success || !operation.success)
     throw new DocumentError("invalid");
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo && !demoSeed()) throw new DocumentError("denied");
     try {
       if (operation.data === "reindex") {
         if (!sarvamKey(workspaceId, "embedding"))
@@ -188,7 +191,7 @@ export async function library(
       ? Math.max(1, Number(page))
       : 1;
   const pageSize = 20;
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
     const role = await currentRole(tx);
     const [allowed] = await tx.execute<{ create: boolean; edit: boolean }>(sql`
       select clearance.can_create_document() as create, exists(select 1 from clearance.document_draft) as edit
@@ -214,9 +217,10 @@ export async function library(
       pageNumber,
       pageSize,
       total: rows[0]?.total ?? null,
-      canCreate: allowed?.create ?? false,
-      canEdit: allowed?.edit ?? false,
-      canManage: role !== "member",
+      // The public demo is read-only: no editorial or administrative actions.
+      canCreate: isDemo ? false : (allowed?.create ?? false),
+      canEdit: isDemo ? false : (allowed?.edit ?? false),
+      canManage: isDemo ? false : role !== "member",
     };
   });
 }
@@ -293,12 +297,16 @@ async function choices(tx: Transaction, documentId: string | null) {
 }
 
 export async function getNewDocument(headers: Headers, workspace: string) {
-  return asActor(headers, workspaceKey(workspace), (tx) => choices(tx, null));
+  return asActor(headers, workspaceKey(workspace), (tx, _actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("unavailable");
+    return choices(tx, null);
+  });
 }
 
 export async function getEditorialList(headers: Headers, workspace: string) {
   const workspaceId = workspaceKey(workspace);
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("unavailable");
     await currentRole(tx);
     const [allowed] = await tx.execute<{ create: boolean }>(
       sql`select clearance.can_create_document() as create`,
@@ -333,7 +341,8 @@ export async function getDocumentEditor(
   return asActor(
     headers,
     workspaceId,
-    async (tx) => {
+    async (tx, _actorId, isDemo) => {
+      if (isDemo) throw new WorkspaceError("unavailable");
       const options = await choices(tx, documentId);
       const [draft] = await tx.execute<Draft>(sql`
       select draft.revision, draft.title, draft.source, draft.format, draft.effective_on::text as "effectiveOn",
@@ -396,7 +405,8 @@ export async function getEditorialVersion(
   const workspaceId = workspaceKey(workspace);
   const documentId = workspaceKey(target);
   const versionId = workspaceKey(version);
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("unavailable");
     const [row] = await tx.execute<
       HistoryEntry & {
         blocks: ContentBlock[];

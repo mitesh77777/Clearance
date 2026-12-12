@@ -104,7 +104,8 @@ type GapListRow = {
 
 export async function listGaps(headers: Headers, workspace: string) {
   const workspaceId = workspaceKey(workspace);
-  return asActor(headers, workspaceId, async (tx, actorId) => {
+  return asActor(headers, workspaceId, async (tx, actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("unavailable");
     await currentRole(tx);
     const rows = await tx.execute<GapListRow>(sql`
       select g.id, g.question, g.document_id as "documentId",
@@ -181,7 +182,8 @@ export async function getGap(
 ) {
   const workspaceId = workspaceKey(workspace);
   const gapId = gapKey(target);
-  return asActor(headers, workspaceId, async (tx, actorId) => {
+  return asActor(headers, workspaceId, async (tx, actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("unavailable");
     await currentRole(tx);
     const [row] = await tx.execute<GapDetailRow>(sql`
       select g.id, g.question, g.status, g.document_id as "documentId",
@@ -330,7 +332,8 @@ export async function startGapReview(
 ) {
   const workspaceId = workspaceKey(workspace);
   const gapId = gapKey(target);
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new GapError("forbidden");
     await currentRole(tx);
     const [row] = await tx.execute<{ changed: boolean }>(sql`
       select clearance.start_gap_review(${gapId}::uuid) as changed
@@ -346,28 +349,33 @@ export async function verifyGap(
 ) {
   const workspaceId = workspaceKey(workspace);
   const gapId = gapKey(target);
-  const gap = await asActor(headers, workspaceId, async (tx, actorId) => {
-    await currentRole(tx);
-    const [row] = await tx.execute<{
-      question: string;
-      submitterId: string;
-      recipientId: string;
-      status: GapStatus;
-      submitterActive: boolean;
-    }>(sql`
+  const gap = await asActor(
+    headers,
+    workspaceId,
+    async (tx, actorId, isDemo) => {
+      if (isDemo) throw new GapError("forbidden");
+      await currentRole(tx);
+      const [row] = await tx.execute<{
+        question: string;
+        submitterId: string;
+        recipientId: string;
+        status: GapStatus;
+        submitterActive: boolean;
+      }>(sql`
       select g.question, g.submitter_id as "submitterId",
         g.recipient_id as "recipientId", g.status,
         clearance.gap_submitter_active(g.workspace_id, g.id) as "submitterActive"
       from clearance.gap g
       where g.workspace_id = ${workspaceId}::uuid and g.id = ${gapId}::uuid
     `);
-    if (!row) throw new GapError("unavailable");
-    if (row.recipientId !== actorId) throw new GapError("forbidden");
-    if (row.status !== "submitted" && row.status !== "in_review")
-      throw new GapError("conflict");
-    if (!row.submitterActive) throw new GapError("submitter");
-    return row;
-  });
+      if (!row) throw new GapError("unavailable");
+      if (row.recipientId !== actorId) throw new GapError("forbidden");
+      if (row.status !== "submitted" && row.status !== "in_review")
+        throw new GapError("conflict");
+      if (!row.submitterActive) throw new GapError("submitter");
+      return row;
+    },
+  );
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60_000);
   let result: AskResult;
@@ -394,29 +402,39 @@ export async function verifyGap(
           unresolved: result.unresolved ?? [],
         }
       : { kind: outcome, claims: [], unresolved: [] };
-  const recorded = await asActor(headers, workspaceId, async (tx) => {
-    await currentRole(tx);
-    const [row] = await tx.execute<{ recorded: boolean }>(sql`
+  const recorded = await asActor(
+    headers,
+    workspaceId,
+    async (tx, _actorId, isDemo) => {
+      if (isDemo) throw new GapError("forbidden");
+      await currentRole(tx);
+      const [row] = await tx.execute<{ recorded: boolean }>(sql`
       select clearance.record_gap_verification(
         ${gapId}::uuid, ${JSON.stringify(stored)}::jsonb, ${outcome}
       ) as recorded
     `);
-    return row?.recorded;
-  });
+      return row?.recorded;
+    },
+  );
   if (!recorded) {
-    const state = await asActor(headers, workspaceId, async (tx) => {
-      await currentRole(tx);
-      const [row] = await tx.execute<{
-        status: GapStatus;
-        submitterActive: boolean;
-      }>(sql`
+    const state = await asActor(
+      headers,
+      workspaceId,
+      async (tx, _actorId, isDemo) => {
+        if (isDemo) throw new GapError("forbidden");
+        await currentRole(tx);
+        const [row] = await tx.execute<{
+          status: GapStatus;
+          submitterActive: boolean;
+        }>(sql`
         select g.status,
           clearance.gap_submitter_active(g.workspace_id, g.id) as "submitterActive"
         from clearance.gap g
         where g.workspace_id = ${workspaceId}::uuid and g.id = ${gapId}::uuid
       `);
-      return row;
-    });
+        return row;
+      },
+    );
     if (state && !state.submitterActive) throw new GapError("submitter");
     throw new GapError("conflict");
   }
@@ -430,7 +448,8 @@ export async function resolveGap(
 ) {
   const workspaceId = workspaceKey(workspace);
   const gapId = gapKey(target);
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new GapError("forbidden");
     await currentRole(tx);
     const [row] = await tx.execute<{ changed: boolean }>(sql`
       select clearance.resolve_gap(${gapId}::uuid) as changed
@@ -446,7 +465,8 @@ export async function confirmGapResolution(
 ) {
   const workspaceId = workspaceKey(workspace);
   const gapId = gapKey(target);
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new GapError("forbidden");
     await currentRole(tx);
     const [row] = await tx.execute<{ changed: boolean }>(sql`
       select clearance.confirm_gap_resolution(${gapId}::uuid) as changed
@@ -465,7 +485,8 @@ export async function returnGap(
   const gapId = gapKey(target);
   if (decision !== "rejected" && decision !== "stale")
     throw new GapError("invalid");
-  return asActor(headers, workspaceId, async (tx) => {
+  return asActor(headers, workspaceId, async (tx, _actorId, isDemo) => {
+    if (isDemo) throw new GapError("forbidden");
     await currentRole(tx);
     const [row] = await tx.execute<{ changed: boolean }>(sql`
       select clearance.return_gap(${gapId}::uuid, ${decision}) as changed

@@ -5,6 +5,8 @@ const baseURL = "http://127.0.0.1:3100";
 
 export default defineConfig({
   testDir: "./tests/browser",
+  // The public demo has its own isolated config and database.
+  testIgnore: "demo.spec.ts",
   forbidOnly: !!process.env.CI,
   workers: 1,
   expect: { timeout: 15_000 },
@@ -20,6 +22,8 @@ export default defineConfig({
     env: {
       BETTER_AUTH_URL: baseURL,
       CLEARANCE_LOCAL_DEMO: "0",
+      CLEARANCE_PUBLIC_DEMO: "0",
+      CLEARANCE_DEMO_DATABASE: "0",
       CLEARANCE_EMBEDDINGS: "local",
       CLEARANCE_GENERATION: "fixture",
     },

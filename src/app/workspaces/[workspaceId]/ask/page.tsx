@@ -29,6 +29,13 @@ const juniper = new Map([
       question: "How do travel expenses differ for employees and contractors?",
     },
   ],
+  [
+    "Finance Exception Desk Guide",
+    {
+      label: "Finance exceptions",
+      question: "Who approves a missing cab receipt exception?",
+    },
+  ],
 ]);
 
 export default async function AskPage({
@@ -38,11 +45,13 @@ export default async function AskPage({
 }) {
   const { workspaceId } = await params;
   const request = await headers();
-  const [workspace, publications, gaps] = await workspacePage(
+  const workspace = await workspacePage(getWorkspace(request, workspaceId));
+  const [publications, gaps] = await workspacePage(
     Promise.all([
-      getWorkspace(request, workspaceId),
       library(request, workspaceId, "", undefined),
-      gapContext(request, workspaceId),
+      workspace.isDemo
+        ? Promise.resolve({ canSubmit: false, recipients: [] })
+        : gapContext(request, workspaceId),
     ]),
   );
   const titles = publications.documents.map(({ title }) => title);
@@ -65,6 +74,7 @@ export default async function AskPage({
       starters={starters}
       canSubmitGap={gaps.canSubmit}
       recipients={gaps.recipients}
+      demo={workspace.isDemo}
     />
   );
 }

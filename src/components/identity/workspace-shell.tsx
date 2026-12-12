@@ -14,6 +14,7 @@ export function WorkspaceShell({
   account,
   documents,
   gaps,
+  demo,
   children,
 }: {
   workspace: { id: string; name: string; role: string };
@@ -21,12 +22,13 @@ export function WorkspaceShell({
   account: string;
   documents: boolean;
   gaps: boolean;
+  demo?: { persona: string; personas: { id: string; name: string }[] };
   children: ReactNode;
 }) {
   const base = "/workspaces/" + workspace.id;
   const pathname = usePathname();
   const onAsk = pathname === base + "/ask";
-  const admin = workspace.role !== "member";
+  const admin = workspace.role !== "member" && !demo;
   const navigation = useRef<HTMLDialogElement>(null);
   const switcher = useRef<HTMLDialogElement>(null);
   const initials = account
@@ -65,6 +67,7 @@ export function WorkspaceShell({
             <span>{workspace.name}</span>
             <Icon name="down" />
           </button>
+          {demo && <span className="demo-badge">Fictional demo</span>}
           <form
             className="workspace-search"
             action={base + "/library"}
@@ -89,7 +92,7 @@ export function WorkspaceShell({
               <Icon name="down" />
             </summary>
             <div className="workspace-account-menu">
-              <SignOut />
+              <SignOut label={demo ? "Exit demo" : "Sign out"} />
             </div>
           </details>
         </div>
@@ -101,6 +104,7 @@ export function WorkspaceShell({
             admin={admin}
             documents={documents}
             gaps={gaps}
+            demo={demo ? { ...demo, scope: "sidebar" } : undefined}
           />
           <div className="workspace-access">
             <span>
@@ -135,6 +139,7 @@ export function WorkspaceShell({
           admin={admin}
           documents={documents}
           gaps={gaps}
+          demo={demo ? { ...demo, scope: "drawer" } : undefined}
           onNavigate={() => navigation.current?.close()}
         />
       </dialog>
@@ -174,14 +179,16 @@ export function WorkspaceShell({
             </li>
           ))}
         </ul>
-        <Link
-          className="quiet-link"
-          href="/workspaces"
-          prefetch={false}
-          onNavigate={() => switcher.current?.close()}
-        >
-          Manage workspaces
-        </Link>
+        {!demo && (
+          <Link
+            className="quiet-link"
+            href="/workspaces"
+            prefetch={false}
+            onNavigate={() => switcher.current?.close()}
+          >
+            Manage workspaces
+          </Link>
+        )}
       </dialog>
     </div>
   );

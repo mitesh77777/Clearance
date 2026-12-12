@@ -12,7 +12,7 @@ import {
   workspace,
 } from "../db/schema";
 import { verifiedActor } from "./auth";
-import { localDemoEmail, localDemoWorkspace } from "./local-demo";
+import { demoSession, localDemoEmail, localDemoWorkspace } from "./local-demo";
 import { appOrigin, sendMail } from "./mail";
 
 const id = z.uuid();
@@ -58,8 +58,10 @@ export async function asActor<T>(
 ) {
   const actor = await verifiedActor(headers);
   if (!actor) throw new WorkspaceError("signed-out");
-  const isDemo = actor.email === localDemoEmail;
-  if (isDemo && workspaceId && workspaceId !== localDemoWorkspace)
+  const demo = demoSession();
+  const isDemo =
+    !!demo && (demo.kind === "public" || actor.email === localDemoEmail);
+  if (isDemo && workspaceId && workspaceId !== demo.workspace)
     throw new WorkspaceError("unavailable");
   return db().transaction(async (tx) => {
     await tx.execute(sql`
@@ -164,106 +166,116 @@ export async function getWorkspace(
 export async function getPeople(headers: Headers, workspaceId: unknown) {
   if (!id.safeParse(workspaceId).success)
     throw new WorkspaceError("unavailable");
-  return asActor(headers, input(id, workspaceId), async (tx) => {
-    const actorRole = await currentRole(tx);
-    if (actorRole === "member") throw new WorkspaceError("unavailable");
-    const [current] = await tx.select().from(workspace);
-    if (!current) throw new WorkspaceError("unavailable");
-    const people = await tx.execute<{
-      id: string;
-      name: string;
-      email: string;
-      role: Role;
-      publishEveryone: boolean;
-    }>(sql`
+  return asActor(
+    headers,
+    input(id, workspaceId),
+    async (tx, _actorId, isDemo) => {
+      if (isDemo) throw new WorkspaceError("unavailable");
+      const actorRole = await currentRole(tx);
+      if (actorRole === "member") throw new WorkspaceError("unavailable");
+      const [current] = await tx.select().from(workspace);
+      if (!current) throw new WorkspaceError("unavailable");
+      const people = await tx.execute<{
+        id: string;
+        name: string;
+        email: string;
+        role: Role;
+        publishEveryone: boolean;
+      }>(sql`
       select d.id, d.name, d.email, m.role, m.publish_everyone as "publishEveryone"
       from clearance.member_directory() d join clearance.membership m on m.user_id = d.id
       order by lower(d.name), d.id
     `);
-    const teams = await tx
-      .select({ id: team.id, name: team.name })
-      .from(team)
-      .orderBy(team.name);
-    const members = await tx.select().from(teamMember);
-    const publishers = await tx.select().from(publisherTeam);
-    const invitations = await tx
-      .select({
-        id: invitation.id,
-        email: invitation.email,
-        expiresAt: invitation.expiresAt,
-        revokedAt: invitation.revokedAt,
-        consumedAt: invitation.consumedAt,
-        expired: sql<boolean>`${invitation.expiresAt} <= statement_timestamp()`,
-      })
-      .from(invitation)
-      .orderBy(desc(invitation.createdAt));
-    const activity = await tx
-      .select({
-        id: auditEvent.id,
-        operation: auditEvent.operation,
-        createdAt: auditEvent.createdAt,
-      })
-      .from(auditEvent)
-      .orderBy(desc(auditEvent.createdAt))
-      .limit(12);
-    return {
-      ...current,
-      role: actorRole,
-      people: [...people],
-      teams,
-      members,
-      publishers,
-      invitations,
-      activity,
-    };
-  });
+      const teams = await tx
+        .select({ id: team.id, name: team.name })
+        .from(team)
+        .orderBy(team.name);
+      const members = await tx.select().from(teamMember);
+      const publishers = await tx.select().from(publisherTeam);
+      const invitations = await tx
+        .select({
+          id: invitation.id,
+          email: invitation.email,
+          expiresAt: invitation.expiresAt,
+          revokedAt: invitation.revokedAt,
+          consumedAt: invitation.consumedAt,
+          expired: sql<boolean>`${invitation.expiresAt} <= statement_timestamp()`,
+        })
+        .from(invitation)
+        .orderBy(desc(invitation.createdAt));
+      const activity = await tx
+        .select({
+          id: auditEvent.id,
+          operation: auditEvent.operation,
+          createdAt: auditEvent.createdAt,
+        })
+        .from(auditEvent)
+        .orderBy(desc(auditEvent.createdAt))
+        .limit(12);
+      return {
+        ...current,
+        role: actorRole,
+        people: [...people],
+        teams,
+        members,
+        publishers,
+        invitations,
+        activity,
+      };
+    },
+  );
 }
 
 export async function getSettings(headers: Headers, workspaceId: unknown) {
   if (!id.safeParse(workspaceId).success)
     throw new WorkspaceError("unavailable");
-  return asActor(headers, input(id, workspaceId), async (tx) => {
-    const actorRole = await currentRole(tx);
-    if (actorRole === "member") throw new WorkspaceError("unavailable");
-    const [current] = await tx.select().from(workspace);
-    if (!current) throw new WorkspaceError("unavailable");
-    const people = await tx.execute<{
-      id: string;
-      name: string;
-      email: string;
-      role: Role;
-    }>(sql`
+  return asActor(
+    headers,
+    input(id, workspaceId),
+    async (tx, _actorId, isDemo) => {
+      if (isDemo) throw new WorkspaceError("unavailable");
+      const actorRole = await currentRole(tx);
+      if (actorRole === "member") throw new WorkspaceError("unavailable");
+      const [current] = await tx.select().from(workspace);
+      if (!current) throw new WorkspaceError("unavailable");
+      const people = await tx.execute<{
+        id: string;
+        name: string;
+        email: string;
+        role: Role;
+      }>(sql`
       select d.id, d.name, d.email, m.role
       from clearance.member_directory() d join clearance.membership m on m.user_id = d.id
       order by lower(d.name), d.id
     `);
-    const [usage] = await tx.execute<{
-      workspaceCredits: number;
-      workspaceLimit: number;
-      globalCredits: number;
-      globalLimit: number;
-    }>(sql`
+      const [usage] = await tx.execute<{
+        workspaceCredits: number;
+        workspaceLimit: number;
+        globalCredits: number;
+        globalLimit: number;
+      }>(sql`
       select workspace_credits as "workspaceCredits", workspace_limit as "workspaceLimit",
         global_credits as "globalCredits", global_limit as "globalLimit"
       from clearance.usage_summary()
     `);
-    const activity = await tx
-      .select({
-        id: auditEvent.id,
-        operation: auditEvent.operation,
-        createdAt: auditEvent.createdAt,
-      })
-      .from(auditEvent)
-      .orderBy(desc(auditEvent.createdAt))
-      .limit(12);
-    return {
-      ...current,
-      role: actorRole,
-      people: [...people],
-      usage: usage ?? null,
-      activity,
-    };
-  });
+      const activity = await tx
+        .select({
+          id: auditEvent.id,
+          operation: auditEvent.operation,
+          createdAt: auditEvent.createdAt,
+        })
+        .from(auditEvent)
+        .orderBy(desc(auditEvent.createdAt))
+        .limit(12);
+      return {
+        ...current,
+        role: actorRole,
+        people: [...people],
+        usage: usage ?? null,
+        activity,
+      };
+    },
+  );
 }
 
 const change = z.discriminatedUnion("operation", [
@@ -301,7 +313,8 @@ export async function manageWorkspace(
 ) {
   const workspaceId = input(id, target);
   const changeRequest = input(change, value);
-  await asActor(headers, workspaceId, async (tx, actorId) => {
+  await asActor(headers, workspaceId, async (tx, actorId, isDemo) => {
+    if (isDemo) throw new WorkspaceError("forbidden");
     if ((await currentRole(tx)) === "member")
       throw new WorkspaceError("forbidden");
     // Serializes access changes and acceptance, then checks authority again after waiting.

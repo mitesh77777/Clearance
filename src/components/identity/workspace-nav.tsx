@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
+import { DemoPersona } from "@/components/identity/demo-persona";
 import { Icon } from "@/components/ui/icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,12 +11,18 @@ export function WorkspaceNavigation({
   admin,
   documents,
   gaps,
+  demo,
   onNavigate,
 }: {
   href: string;
   admin: boolean;
   documents: boolean;
   gaps: boolean;
+  demo?: {
+    persona: string;
+    personas: { id: string; name: string }[];
+    scope: string;
+  };
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -44,11 +51,20 @@ export function WorkspaceNavigation({
       <div className="nav-group">
         {navLink(href + "/ask", "Ask", "chat")}
         {navLink(href + "/library", "Library", "layers")}
-        {documents && navLink(href + "/documents", "Documents", "file")}
-        {gaps && navLink(href + "/gaps", "Gaps", "checklist")}
-        {navLink(href, "Overview", "building")}
+        {!demo &&
+          documents &&
+          navLink(href + "/documents", "Documents", "file")}
+        {!demo && gaps && navLink(href + "/gaps", "Gaps", "checklist")}
+        {!demo && navLink(href, "Overview", "building")}
       </div>
-      {admin && (
+      {demo && demo.personas.length > 0 && (
+        <DemoPersona
+          persona={demo.persona}
+          personas={demo.personas}
+          scope={demo.scope}
+        />
+      )}
+      {!demo && admin && (
         <div className="nav-group">
           <span className="nav-label">Administration</span>
           {navLink(href + "/people", "People", "people")}

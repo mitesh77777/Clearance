@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { Icon } from "@/components/ui/icon";
 
-export function MarketingMenu() {
+export function MarketingMenu({ demo = false }: { demo?: boolean }) {
   const menu = useRef<HTMLDialogElement>(null);
   const close = () => menu.current?.close();
 
@@ -46,9 +46,11 @@ export function MarketingMenu() {
           <a href="#demo" onClick={close}>
             Demo
           </a>
-          <Link href="/sign-in" onNavigate={close}>
-            Sign in
-          </Link>
+          {!demo && (
+            <Link href="/sign-in" onNavigate={close}>
+              Sign in
+            </Link>
+          )}
         </nav>
       </dialog>
     </div>

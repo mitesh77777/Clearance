@@ -4,7 +4,10 @@ import { BrandMark, Wordmark } from "@/components/brand";
 import { DemoEntry } from "@/components/identity/demo-entry";
 import { MarketingMenu } from "@/components/marketing-menu";
 import { Icon } from "@/components/ui/icon";
-import { localDemoOrigin } from "@/server/identity/local-demo";
+import {
+  localDemoOrigin,
+  publicDemoOrigin,
+} from "@/server/identity/local-demo";
 import "./landing.css";
 
 const features = [
@@ -144,7 +147,10 @@ export default async function Home({
   searchParams: Promise<{ demo?: string | string[] }>;
 }) {
   const [request, query] = await Promise.all([headers(), searchParams]);
-  const demoEnabled = request.get("host") === localDemoOrigin()?.host;
+  const publicDemo = publicDemoOrigin();
+  const demo = localDemoOrigin() ?? publicDemo;
+  const demoEnabled = request.get("host") === demo?.host;
+  const demoLabel = publicDemo ? "Try the demo" : "Try Clearance";
   const demoMessage =
     typeof query.demo === "string" && Object.hasOwn(demoMessages, query.demo)
       ? demoMessages[query.demo]
@@ -162,9 +168,11 @@ export default async function Home({
           <a href="#demo">{demoEnabled ? "Interactive demo" : "Demo"}</a>
         </nav>
         <div className="landing-header-actions">
-          <Link className="landing-text-button" href="/sign-in">
-            Sign in
-          </Link>
+          {!publicDemo && (
+            <Link className="landing-text-button" href="/sign-in">
+              Sign in
+            </Link>
+          )}
           <a
             className="landing-button landing-secondary"
             href="#sample-policies"
@@ -172,14 +180,14 @@ export default async function Home({
             Sample policies
           </a>
           {demoEnabled ? (
-            <DemoEntry />
+            <DemoEntry label={demoLabel} />
           ) : (
             <Link className="landing-button" href="/workspaces">
               Open workspace
             </Link>
           )}
         </div>
-        <MarketingMenu />
+        <MarketingMenu demo={Boolean(publicDemo)} />
       </header>
       <main id="landing-main" tabIndex={-1}>
         <section className="landing-hero landing-container">
@@ -194,7 +202,7 @@ export default async function Home({
             </p>
             <div className="landing-actions">
               {demoEnabled ? (
-                <DemoEntry />
+                <DemoEntry label={demoLabel} />
               ) : (
                 <Link className="landing-button" href="/workspaces">
                   Open Clearance <Icon name="arrow" />
@@ -281,7 +289,9 @@ export default async function Home({
               </h2>
               <p>
                 {demoEnabled
-                  ? "Ask a question about sample company policies, inspect a citation and ask a follow-up. This demo runs locally."
+                  ? publicDemo
+                    ? "Ask a question about sample company policies, inspect a citation and ask a follow-up. This is a fictional demo."
+                    : "Ask a question about sample company policies, inspect a citation and ask a follow-up. This demo runs locally."
                   : "Public interactive demo unavailable. You can still see how citations work in the sample workspace preview."}
               </p>
               {demoEnabled && demoMessage && (
@@ -292,18 +302,20 @@ export default async function Home({
             </div>
             <div className="landing-actions">
               {demoEnabled ? (
-                <DemoEntry />
+                <DemoEntry label={demoLabel} />
               ) : (
                 <a className="landing-button" href="#sample-policies">
                   Sample company policies <Icon name="arrow" />
                 </a>
               )}
-              <Link
-                className="landing-button landing-secondary"
-                href="/sign-in"
-              >
-                Sign in
-              </Link>
+              {!publicDemo && (
+                <Link
+                  className="landing-button landing-secondary"
+                  href="/sign-in"
+                >
+                  Sign in
+                </Link>
+              )}
             </div>
           </section>
         </div>
@@ -326,7 +338,7 @@ export default async function Home({
             <strong>Resources</strong>
             <a href="#sample-policies">Sample company policies</a>
             <a href="#demo">Demo</a>
-            <Link href="/sign-in">Sign in</Link>
+            {!publicDemo && <Link href="/sign-in">Sign in</Link>}
           </div>
         </nav>
       </footer>

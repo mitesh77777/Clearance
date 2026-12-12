@@ -7,9 +7,12 @@ import { db } from "../db/client";
 import { account, session, user, verification } from "../db/schema";
 import { appOrigin, sendMail } from "./mail";
 import {
+  demoSeed,
   localDemoEmail,
   localDemoOrigin,
   localDemoWorkspace,
+  publicDemoEmails,
+  publicDemoOrigin,
 } from "./local-demo";
 
 const registration = z.object({
@@ -27,6 +30,7 @@ function createAuth() {
   if (!secret || secret.length < 32) {
     throw new Error("Set BETTER_AUTH_SECRET to at least 32 characters.");
   }
+  const publicDemo = publicDemoOrigin();
 
   return betterAuth({
     appName: "Clearance",
@@ -40,9 +44,21 @@ function createAuth() {
     logger: { disabled: true },
     telemetry: { enabled: false },
     onAPIError: { onError: () => {} },
+    // The public demo uses its own cookie namespace so a session from the
+    // customer deployment can never be presented to the demo, or the reverse.
+    advanced: publicDemo ? { cookiePrefix: "clearance-demo" } : undefined,
     rateLimit: {
       enabled:
-        process.env.NODE_ENV === "production" || Boolean(localDemoOrigin()),
+        process.env.NODE_ENV === "production" ||
+        Boolean(localDemoOrigin()) ||
+        Boolean(publicDemo),
+      // The demo entry throttle is the primary control. Allow enough sign-ins
+      // for a visitor to switch between the seeded personas.
+      ...(publicDemo && {
+        customRules: {
+          "/sign-in/email": { window: 60, max: 30 },
+        },
+      }),
     },
     session: { cookieCache: { enabled: false } },
     emailAndPassword: {
@@ -72,23 +88,46 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        const email =
+          typeof ctx.body?.email === "string"
+            ? ctx.body.email.trim().toLowerCase()
+            : undefined;
+        if (publicDemo && !demoSeed()) {
+          // The public demo has no registration, recovery or account
+          // management. Only the seeded synthetic personas can sign in.
+          if (ctx.path === "/sign-up/email") throw new APIError("FORBIDDEN");
+          if (
+            ctx.path === "/sign-in/email" &&
+            (!email || !publicDemoEmails.includes(email))
+          )
+            throw new APIError("FORBIDDEN");
+          if (
+            ctx.path.startsWith("/forget-password") ||
+            ctx.path.startsWith("/reset-password") ||
+            ctx.path.startsWith("/send-verification-email") ||
+            ctx.path.startsWith("/verify-email")
+          )
+            throw new APIError("FORBIDDEN");
+        }
         if (
           (ctx.path === "/sign-in/email" || ctx.path === "/sign-up/email") &&
-          typeof ctx.body?.email === "string" &&
-          ctx.body.email.trim().toLowerCase() === localDemoEmail &&
+          email === localDemoEmail &&
           !localDemoOrigin()
         )
           throw new APIError("FORBIDDEN");
         if (ctx.path !== "/sign-up/email") return;
+        // The demo seed runs in its own process and creates only synthetic
+        // accounts. It never enables registration in the running demo.
+        if (publicDemo && demoSeed()) return;
         const input = registration.safeParse({
           name: ctx.body?.name,
           email: ctx.body?.email,
           token: ctx.headers?.get("x-clearance-invitation") ?? null,
         });
         if (input.success) {
-          const { email, token } = input.data;
+          const { email: candidate, token } = input.data;
           const [row] = await db().execute<{ allowed: boolean }>(sql`
-            select clearance.can_register(${email}, ${token}::uuid) as allowed
+            select clearance.can_register(${candidate}, ${token}::uuid) as allowed
           `);
           if (row?.allowed) return;
         }
@@ -112,25 +151,44 @@ export async function verifiedActor(requestHeaders: Headers) {
     query: { disableRefresh: true },
   });
   const actor = result?.user.emailVerified ? result.user : null;
-  if (actor?.email !== localDemoEmail) return actor;
-  if (!localDemoOrigin()) return null;
+  if (actor?.email === localDemoEmail) {
+    if (!localDemoOrigin()) return null;
 
-  // Recheck this account's isolation for every application entry point.
-  return db().transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('clearance.actor', ${actor.id}, true)`,
-    );
-    const memberships = await tx.execute<{ id: string; role: string }>(
-      sql`select id, role from clearance.my_workspaces()`,
-    );
-    const [admission] = await tx.execute<{ allowed: boolean }>(
-      sql`select clearance.can_found_workspace() as allowed`,
-    );
-    return memberships.length === 1 &&
-      memberships[0]?.id === localDemoWorkspace &&
-      memberships[0].role === "member" &&
-      !admission?.allowed
-      ? actor
-      : null;
-  });
+    // Recheck this account's isolation for every application entry point.
+    return db().transaction(async (tx) => {
+      await tx.execute(
+        sql`select set_config('clearance.actor', ${actor.id}, true)`,
+      );
+      const memberships = await tx.execute<{ id: string; role: string }>(
+        sql`select id, role from clearance.my_workspaces()`,
+      );
+      const [admission] = await tx.execute<{ allowed: boolean }>(
+        sql`select clearance.can_found_workspace() as allowed`,
+      );
+      return memberships.length === 1 &&
+        memberships[0]?.id === localDemoWorkspace &&
+        memberships[0].role === "member" &&
+        !admission?.allowed
+        ? actor
+        : null;
+    });
+  }
+  if (publicDemoOrigin() && actor) {
+    // The public demo session is bound to the synthetic workspace and to the
+    // seeded persona accounts, even if a session cookie is replayed elsewhere.
+    if (!publicDemoEmails.includes(actor.email)) return null;
+    return db().transaction(async (tx) => {
+      await tx.execute(
+        sql`select set_config('clearance.actor', ${actor.id}, true)`,
+      );
+      const memberships = await tx.execute<{ id: string; role: string }>(
+        sql`select id, role from clearance.my_workspaces()`,
+      );
+      return memberships.length === 1 &&
+        memberships[0]?.id === localDemoWorkspace
+        ? actor
+        : null;
+    });
+  }
+  return actor;
 }

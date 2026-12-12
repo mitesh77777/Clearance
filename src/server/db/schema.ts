@@ -633,3 +633,53 @@ export const indexJob = clearance
     ],
   )
   .enableRLS();
+
+// Public demo ledgers. They exist in the shared schema but are reachable only
+// through the demo SECURITY DEFINER functions granted to the demo app role.
+export const demoVisitorUsage = clearance
+  .table(
+    "demo_visitor_usage",
+    {
+      day: pgDate().notNull(),
+      visitor: text().notNull(),
+      credits: integer().notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.day, t.visitor] })],
+  )
+  .enableRLS();
+
+export const demoRateLimit = clearance
+  .table(
+    "demo_rate_limit",
+    {
+      visitor: text().notNull(),
+      windowStart: date("window_start").notNull(),
+      credits: integer().notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.visitor, t.windowStart] })],
+  )
+  .enableRLS();
+
+export const demoEntryLog = clearance
+  .table(
+    "demo_entry_log",
+    {
+      ipHash: text("ip_hash").notNull(),
+      windowStart: date("window_start").notNull(),
+      count: integer().notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.ipHash, t.windowStart] })],
+  )
+  .enableRLS();
+
+export const demoRequestLog = clearance
+  .table(
+    "demo_request_log",
+    {
+      visitor: text().notNull(),
+      windowStart: date("window_start").notNull(),
+      count: integer().notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.visitor, t.windowStart] })],
+  )
+  .enableRLS();

@@ -77,6 +77,65 @@ The two Sarvam operations are independently enabled for the configured fictional
 
 For an existing publication with the legacy local index in the fictional workspace, open its editor and choose **Reindex for Ask**. This queues the saved publication through the same atomic path as a replacement. The old version stays readable while the job runs, and old citations become stale when the new version activates. If a newer draft exists, review and publish the draft through the ordinary flow.
 
+## Try the isolated public demo locally
+
+The public demo is a separate deployment of the same application. It uses its own database (`clearance_demo`), three database roles, origin, session secret and cookie prefix. The customer roles cannot connect to the demo database, and the demo roles cannot connect to the customer database. The demo app role is read-only for workspace data.
+
+1. Create the demo database and roles from the disposable Docker instance. The script refuses a non-loopback bootstrap URL.
+
+   ```sh
+   pnpm exec tsx scripts/setup-demo-db.ts
+   ```
+
+2. Copy `.env.demo.example` to `.env.demo` and set a random `BETTER_AUTH_SECRET`, a `CLEARANCE_FIXTURE_PASSWORD` of at least 12 characters and, optionally, `SARVAM_API_KEY` for live answers. Keep the demo database URLs and `BETTER_AUTH_URL=http://127.0.0.1:3200`.
+
+3. Apply the migrations to the demo database and seed the fictional workspace. The seed process uses the migration role only to create synthetic data; the running demo keeps the read-only app role.
+
+   ```sh
+   pnpm db:migrate:demo
+   ```
+
+   Load `.env.demo` into the shell before seeding and starting the demo. On PowerShell:
+
+   ```powershell
+   Get-Content .env.demo | ForEach-Object {
+     if ($_ -match '^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$') {
+       [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+     }
+   }
+   pnpm exec tsx scripts/seed-fictional.ts
+   ```
+
+   On macOS or Linux:
+
+   ```sh
+   set -a; . ./.env.demo; set +a
+   pnpm exec tsx scripts/seed-fictional.ts
+   ```
+
+4. Build once and start the demo on its own origin. The customer application can keep running on its own port.
+
+   ```sh
+   pnpm build
+   pnpm start --hostname 127.0.0.1 --port 3200
+   ```
+
+5. Open [http://127.0.0.1:3200](http://127.0.0.1:3200) and select **Try the demo**. No registration is required. Ask “Can I claim a cab after weekend on-call, and what receipt do I need?”, open a citation, then ask a follow-up.
+
+6. Use the **Demo persona** switch in the workspace navigation. **Finance** can read the restricted exception guide and receives the CAB-17 approval guidance. **Employee** and **Owner** cannot read it; their answers cite only the public policies. Switching persona replaces the session and clears the previous answer.
+
+When live AI is unavailable or the demo budget is exhausted, the demo serves clearly labelled recorded examples for the selected persona. Each recorded example resolves its citations against the current synthetic publication under the visitor’s readership; if a cited passage is not readable, the example is withheld. Arbitrary questions fall back to authorized keyword matches and a list of recorded examples.
+
+The demo enforces its own daily workspace and global budget, a visitor daily limit, a ten-minute visitor window, a request limit and an address entry limit in PostgreSQL before any provider call. The visitor key is a signed HttpOnly cookie; the address is stored only as an HMAC. The demo contains no customer data and no production credentials.
+
+Run the demo browser test against the seeded demo database and the production build. It uses the deterministic adapters so the recorded fallback is exercised without paid provider calls.
+
+```sh
+pnpm test:demo
+```
+
+The test resets the demo-only ledgers, then checks one-click entry, the recorded fallback, citation inspection, the Finance restricted citation, the Employee partial answer without the restricted title, persona switching clearing the previous answer, Ask/Library-only navigation and closed registration at 1280 × 800 and 360 × 740.
+
 ## Try the knowledge gap workflow locally
 
 Apply the latest migration and use the seeded Juniper Studio workspace. The read-only demo account cannot submit gaps; sign in with the employee, owner or finance fixture account and the `CLEARANCE_FIXTURE_PASSWORD` you set.

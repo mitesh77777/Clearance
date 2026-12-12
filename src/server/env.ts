@@ -1,3 +1,5 @@
+import { publicDemoOrigin } from "./identity/local-demo";
+
 type DatabaseVariable =
   "DATABASE_URL" | "MIGRATION_DATABASE_URL" | "INDEXER_DATABASE_URL";
 
@@ -32,14 +34,16 @@ export function sarvamKey(
       : env.CLEARANCE_GENERATION;
   if (flag !== "sarvam" || workspace !== env.CLEARANCE_FICTIONAL_WORKSPACE)
     return undefined;
+  // Live AI stays confined to the loopback fixture or the explicitly isolated
+  // public demo deployment. A customer workspace never reaches a provider.
   const url = env.BETTER_AUTH_URL;
-  if (
-    !url ||
-    !URL.canParse(url) ||
-    !["127.0.0.1", "localhost"].includes(new URL(url).hostname)
-  )
+  const loopback =
+    url &&
+    URL.canParse(url) &&
+    ["127.0.0.1", "localhost"].includes(new URL(url).hostname);
+  if (!loopback && !publicDemoOrigin(env))
     throw new Error(
-      "Live AI is currently available only in the loopback fictional workspace.",
+      "Live AI is available only in the loopback fictional workspace or the isolated public demo.",
     );
   const key = env.SARVAM_API_KEY;
   if (!key || !/^sk_[\w-]+$/.test(key))

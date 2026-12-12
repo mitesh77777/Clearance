@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { publicDemoOrigin } from "@/server/identity/local-demo";
 import { getWorkspace } from "@/server/identity/workspaces";
 import { workspacePage } from "@/server/identity/workspace-page";
 
@@ -12,6 +14,10 @@ export default async function Page({
   const workspace = await workspacePage(
     getWorkspace(await headers(), workspaceId),
   );
+  // The public demo exposes only Ask and Library. The overview's
+  // administrative links are not part of the demo.
+  if (publicDemoOrigin() && workspace.isDemo)
+    redirect("/workspaces/" + workspaceId + "/ask");
   return (
     <>
       <h1>{workspace.name}</h1>

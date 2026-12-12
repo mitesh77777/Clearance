@@ -15,8 +15,11 @@ import {
   WorkspaceError,
   type Transaction,
 } from "../identity/workspaces";
+import { publicDemoOrigin } from "../identity/local-demo";
 import { openConversation, sealConversation } from "./conversation";
 import { localGeneration } from "./local-ai";
+import { recordedAnswer } from "./recorded";
+import { recordedExamplesFor } from "./recorded-examples";
 import { readSources, retrieve } from "./retrieval";
 import {
   contextualQuery,
@@ -69,6 +72,11 @@ type ActorScope = <T>(
   run: (tx: Transaction, actorId: string) => Promise<T>,
 ) => Promise<T>;
 
+type Reserve = (
+  tx: Transaction,
+  operation: "context" | "embed" | "answer",
+) => Promise<boolean>;
+
 async function answerCore(
   workspace: string,
   actor: string,
@@ -76,6 +84,7 @@ async function answerCore(
   input: { question: string; conversation?: string },
   signal: AbortSignal,
   emit: (event: AskEvent) => void,
+  reserve: Reserve,
 ): Promise<AskResult> {
   const { question } = input;
   const history = openConversation(workspace + "/" + actor, input.conversation);
@@ -118,10 +127,8 @@ async function answerCore(
       if (refs.some((ref) => !current.has(sourceKey(ref))))
         throw new AnswerInterrupted("changed");
       if (operation) {
-        const [reservation] = await tx.execute<{ allowed: boolean }>(sql`
-          select clearance.reserve_ask(${operation}) as allowed
-        `);
-        if (!reservation?.allowed) throw new AnswerInterrupted("budget");
+        if (!(await reserve(tx, operation)))
+          throw new AnswerInterrupted("budget");
       }
     });
   const search = (
@@ -166,7 +173,10 @@ async function answerCore(
     }
 
     emit({ type: "progress", stage: "retrieval" });
-    const fixture = process.env.CLEARANCE_GENERATION === "fixture";
+    // The public demo never uses the deterministic test adapter. When live AI
+    // is unavailable it falls back to labelled recorded examples instead.
+    const fixture =
+      process.env.CLEARANCE_GENERATION === "fixture" && !publicDemoOrigin();
     if (!generator && !fixture) {
       return await fallback("unavailable", query);
     }
@@ -306,6 +316,7 @@ export async function ask(
   input: { question: string; conversation?: string },
   signal: AbortSignal,
   emit: (event: AskEvent) => void,
+  demo?: { visitor: string; persona: string },
 ): Promise<AskResult> {
   const actor = await asActor(headers, workspace, async (tx, actorId) => {
     await currentRole(tx);
@@ -317,7 +328,35 @@ export async function ask(
       await currentRole(tx);
       return run(tx, currentActor);
     });
-  return answerCore(workspace, actor, scope, input, signal, emit);
+  const reserve: Reserve = (tx, operation) => {
+    const query = demo
+      ? sql`select clearance.reserve_demo_ask(${operation}, ${demo.visitor}) as allowed`
+      : sql`select clearance.reserve_ask(${operation}) as allowed`;
+    return tx
+      .execute<{ allowed: boolean }>(query)
+      .then(([row]) => !!row?.allowed);
+  };
+  const result = await answerCore(
+    workspace,
+    actor,
+    scope,
+    input,
+    signal,
+    emit,
+    reserve,
+  );
+  if (demo && (result.kind === "unavailable" || result.kind === "budget")) {
+    const recorded = await recordedAnswer(
+      workspace,
+      actor,
+      input.question,
+      demo.persona,
+      result.kind,
+    );
+    if (recorded) return recorded;
+    return { ...result, examples: recordedExamplesFor(demo.persona) };
+  }
+  return result;
 }
 
 // Runs the saved gap question under the submitter's current readership. The
@@ -335,7 +374,21 @@ export async function answerAsActor(
       await currentRole(tx);
       return run(tx, currentActor);
     });
-  return answerCore(workspace, actor, scope, { question }, signal, emit);
+  const reserve: Reserve = (tx, operation) =>
+    tx
+      .execute<{ allowed: boolean }>(
+        sql`select clearance.reserve_ask(${operation}) as allowed`,
+      )
+      .then(([row]) => !!row?.allowed);
+  return answerCore(
+    workspace,
+    actor,
+    scope,
+    { question },
+    signal,
+    emit,
+    reserve,
+  );
 }
 
 export async function inspectSource(

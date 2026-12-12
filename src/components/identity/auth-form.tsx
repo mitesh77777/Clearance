@@ -241,7 +241,13 @@ export function AuthForm({
   );
 }
 
-export function SignOut({ returnTo = "/" }: { returnTo?: "/" | "/invite" }) {
+export function SignOut({
+  returnTo = "/",
+  label = "Sign out",
+}: {
+  returnTo?: "/" | "/invite";
+  label?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   return (
@@ -263,7 +269,7 @@ export function SignOut({ returnTo = "/" }: { returnTo?: "/" | "/invite" }) {
           }
         }}
       >
-        {busy ? "Signing out…" : "Sign out"}
+        {busy ? "Signing out…" : label}
       </button>
       {error && (
         <p className="notice error" role="alert">

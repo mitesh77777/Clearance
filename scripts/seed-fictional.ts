@@ -11,6 +11,8 @@ import {
   localDemoOrigin,
   localDemoPassword,
   localDemoWorkspace,
+  publicDemoOrigin,
+  publicDemoVisitorEmail,
 } from "../src/server/identity/local-demo";
 import { appOrigin } from "../src/server/identity/mail";
 
@@ -71,38 +73,59 @@ const documents = [
 ];
 
 async function seed() {
+  // Resolve the demo mode before the seed process switches to the migration
+  // role and a loopback seed origin. The running demo process keeps its own
+  // environment; this process only creates synthetic data.
+  const publicDemo = publicDemoOrigin();
+  const localDemo = localDemoOrigin();
+  const demo = localDemo ?? publicDemo;
+  const demoOrigin = demo?.origin ?? appOrigin();
+  const runtimeUrl = databaseUrl("DATABASE_URL");
+  const migrationUrl = databaseUrl("MIGRATION_DATABASE_URL");
+  const runtime = new URL(runtimeUrl);
+  const migration = new URL(migrationUrl);
+  if (
+    runtime.host !== migration.host ||
+    runtime.pathname !== migration.pathname
+  )
+    throw new Error("Use the same database for demo seeding and runtime.");
+
+  process.env.DATABASE_URL = migrationUrl;
+  process.env.CLEARANCE_PUBLIC_DEMO = "0";
+  process.env.CLEARANCE_DEMO_SEED = "1";
+  // Better Auth needs a loopback origin and the in-memory mail sink to create
+  // the synthetic accounts. The running demo uses its own origin and secret.
+  process.env.BETTER_AUTH_URL = "http://127.0.0.1:3200";
+  process.env.CLEARANCE_LOCAL_MAIL_KEY ??= "clearance-demo-seed";
+
   const origin = appOrigin();
   const password = process.env.CLEARANCE_FIXTURE_PASSWORD;
-  const demo = localDemoOrigin();
+  if (!password || password.length < 12) {
+    throw new Error("Set CLEARANCE_FIXTURE_PASSWORD (12 characters minimum).");
+  }
   if (
-    !["127.0.0.1", "localhost"].includes(new URL(origin).hostname) ||
-    !password ||
-    password.length < 12
+    !publicDemo &&
+    !["127.0.0.1", "localhost"].includes(new URL(origin).hostname)
   ) {
-    throw new Error(
-      "Use the loopback origin and set CLEARANCE_FIXTURE_PASSWORD (12 characters minimum).",
-    );
+    throw new Error("Use the loopback origin for the local demo.");
   }
-  const migratorUrl = databaseUrl("MIGRATION_DATABASE_URL");
-  if (demo) {
-    const runtime = new URL(databaseUrl("DATABASE_URL"));
-    const migration = new URL(migratorUrl);
-    if (
-      runtime.host !== migration.host ||
-      runtime.pathname !== migration.pathname
-    )
-      throw new Error(
-        "Use the same loopback database for demo seeding and runtime.",
-      );
-  }
-  const migrator = postgres(migratorUrl, { max: 1 });
+  const migrator = postgres(migrationUrl, { max: 1 });
   const people = [
     ...personas,
-    ...(demo
+    ...(localDemo
       ? [
           {
             email: localDemoEmail,
             name: "Demo visitor",
+            role: "member",
+          } as const,
+        ]
+      : []),
+    ...(publicDemo
+      ? [
+          {
+            email: publicDemoVisitorEmail,
+            name: "Visitor",
             role: "member",
           } as const,
         ]
@@ -121,7 +144,9 @@ async function seed() {
     for (const person of people) {
       const { email } = person;
       const accountPassword =
-        email === localDemoEmail ? localDemoPassword : password;
+        email === localDemoEmail || email === publicDemoVisitorEmail
+          ? localDemoPassword
+          : password;
       const found =
         await migrator`select id from clearance.auth_user where email = ${email}`;
       if (!found.length) {
@@ -171,11 +196,10 @@ async function seed() {
         values (${workspace}, ${finance}, ${owner.id}) on conflict do nothing`;
     });
     if (demo) {
-      const visitor = users.find((person) => person.email === localDemoEmail);
+      const visitorEmail = publicDemo ? publicDemoVisitorEmail : localDemoEmail;
+      const visitor = users.find((person) => person.email === visitorEmail);
       if (!visitor || !(await verifiedActor(visitor.headers)))
-        throw new Error(
-          "The local demo account is outside its sample workspace.",
-        );
+        throw new Error("The demo account is outside its sample workspace.");
     }
     for (const document of documents) {
       const [prior] = await migrator`select document_id, revision
@@ -206,7 +230,9 @@ async function seed() {
         );
       }
     }
-    console.log(name + " — " + origin + "/workspaces/" + workspace + "/ask");
+    console.log(
+      name + " — " + demoOrigin + "/workspaces/" + workspace + "/ask",
+    );
     console.log("Accounts: " + people.map(({ email }) => email).join(", "));
   } finally {
     await migrator.end();
