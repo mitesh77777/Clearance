@@ -1,6 +1,7 @@
 import { library } from "@/server/documents/documents";
 import { auth, verifiedActor } from "@/server/identity/auth";
 import {
+  demoRequestAllowed,
   localDemoEmail,
   localDemoOrigin,
   localDemoPassword,
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   const origin = localDemoOrigin();
   if (!origin || request.headers.get("host") !== origin.host)
     return new Response(null, { status: 404, headers: privateHeaders });
-  if (request.headers.get("origin") !== origin.origin)
+  if (!demoRequestAllowed(request, origin))
     return new Response(null, { status: 403, headers: privateHeaders });
 
   function redirect(location: string, cookies: string[] = []) {

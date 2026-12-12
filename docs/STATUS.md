@@ -32,6 +32,14 @@ The public landing page and responsive workspace use the selected Clearance iden
 
 Inspected Chromium captures at 1440 px and 390 px and checked reflow from 320 px to 1440 px. All six Chromium regression checks passed at 1280 × 800 and 360 × 740, covering citation activation, unavailable sources, focus return, composer visibility and workspace switching. All 15 unit tests and 10 isolated PostgreSQL tests passed, along with formatting, lint, TypeScript and the Webpack production build. The captures and browser tests used fictional data and the local deterministic adapter.
 
+**Local one-click demo**
+
+The landing page offers **Try Clearance** when the operator enables the loopback demo. The action signs in a disposable, read-only member of Juniper Studio and opens Ask directly. The account uses the ordinary session, sign-in throttle, workspace AI budget, readership checks, citation lookup and temporary follow-up state. It cannot create a workspace, accept an invitation, open another workspace or reach People. The demo is enabled only when `CLEARANCE_LOCAL_DEMO=1`, the fictional workspace ID matches, and both the application origin and the database host are loopback. The public site keeps the interactive demo unavailable.
+
+The interrupted integration had two concrete defects. The global `Referrer-Policy: no-referrer` makes Chromium serialise the Origin of a same-origin form submission as `null`, so the demo route rejected every browser entry with 403; it now trusts Fetch Metadata `Sec-Fetch-Site: same-origin` and keeps the Origin check for non-browser clients. Next.js development also blocked `127.0.0.1` dev resources, which prevented hydration of the Ask composer; `allowedDevOrigins` now permits the loopback origin.
+
+Verified in Chromium at 1440 × 900 and 390 × 844: landing → Try Clearance → Ask → live Sarvam answer → citation inspector → follow-up, with no console errors and no horizontal overflow. Keyboard focus and Enter open the demo. The demo account was denied another workspace and People (404), could not sign up or sign in with a wrong password, and a signed-in non-demo visitor received the active-session notice. Sign-out returned to the landing page. The seed script re-ran idempotently against the existing sample workspace.
+
 **Next**
 
 Milestone 3 adds knowledge-gap submission and verification. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.

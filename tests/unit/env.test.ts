@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { databaseUrl } from "../../src/server/env";
 import {
+  demoRequestAllowed,
   localDemoOrigin,
   localDemoWorkspace,
 } from "../../src/server/identity/local-demo";
@@ -51,4 +52,30 @@ it("enables the demo only for the opted-in loopback sample configuration", () =>
       DATABASE_URL: "postgresql://example@db.example/clearance",
     }),
   ).toBeUndefined();
+});
+
+it("accepts the demo form only from the same origin", () => {
+  const origin = new URL("http://127.0.0.1:3000");
+  const request = (headers: Record<string, string>) =>
+    new Request(origin, { method: "POST", headers });
+  // Chromium sends Origin: null for same-origin forms under no-referrer.
+  expect(
+    demoRequestAllowed(
+      request({ origin: "null", "sec-fetch-site": "same-origin" }),
+      origin,
+    ),
+  ).toBe(true);
+  expect(demoRequestAllowed(request({ origin: origin.origin }), origin)).toBe(
+    true,
+  );
+  expect(
+    demoRequestAllowed(
+      request({
+        origin: "https://attacker.example",
+        "sec-fetch-site": "cross-site",
+      }),
+      origin,
+    ),
+  ).toBe(false);
+  expect(demoRequestAllowed(request({ origin: "null" }), origin)).toBe(false);
 });

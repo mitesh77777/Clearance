@@ -26,3 +26,11 @@ export function localDemoOrigin(
   )
     return origin;
 }
+
+// The site sends `Referrer-Policy: no-referrer`, so Chromium serialises the
+// Origin of a same-origin form submission as "null". Trust the browser's Fetch
+// Metadata instead, and keep the Origin check for non-browser clients.
+export function demoRequestAllowed(request: Request, origin: URL) {
+  if (request.headers.get("sec-fetch-site") === "same-origin") return true;
+  return request.headers.get("origin") === origin.origin;
+}

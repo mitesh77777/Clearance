@@ -50,7 +50,9 @@ Use the disposable loopback database from the local setup above. In your ignored
 pnpm exec tsx scripts/seed-fictional.ts
 ```
 
-Start or restart the app bound to the loopback address in `BETTER_AUTH_URL` and wait for its indexing worker to publish the sample policies. Open the landing page and select **Try Clearance** to go straight to **Juniper Studio → Ask**. Ask “Can I claim a cab after weekend on-call, and what receipt do I need?” Open a citation, then ask “What if I lost the receipt?”
+Start or restart the app bound to the loopback address in `BETTER_AUTH_URL` and wait for its indexing worker to publish the sample policies. Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and select **Try Clearance** to go straight to **Juniper Studio → Ask**. Ask “Can I claim a cab after weekend on-call, and what receipt do I need?” Open a citation, then ask “What if I lost the receipt?”
+
+The demo is enabled only for the exact loopback origin in `BETTER_AUTH_URL`, so open `127.0.0.1` rather than `localhost` when that is the configured host. The landing page hides the demo entry when the flag, workspace ID, origin or database host do not match the loopback sample configuration.
 
 To test the sign-in form manually, use the local sample account `demo@juniper.clearance.test` with password `juniper-sample-access`. These are disposable test credentials for the loopback demo. The demo account is a read-only member of Juniper Studio and uses the standard sign-in throttle and workspace AI budget. Keep the demo disabled on deployments and customer databases. The public interactive demo remains unavailable.
 
