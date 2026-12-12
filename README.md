@@ -2,6 +2,10 @@
 
 Clearance is a knowledge desk for company policies. Ask searches published policies and answers with citations you can inspect. See [project status](docs/STATUS.md) and [the roadmap](PLANS.md).
 
+## Public demo
+
+The isolated synthetic demo is live at <https://clearance.up.railway.app>. It runs on Railway Free and Neon Free at $0/month against a dedicated demo database with no customer data. See the [deployment guide](docs/deployment.md) for provisioning, environment, restart, rollback and cost controls.
+
 ## Run locally
 
 Install Node.js 22.23.3 (also pinned in `.node-version`) and Docker with Compose v2 or newer. Start Docker's Linux engine. From the repository root, enable Corepack and install the locked dependencies. Corepack selects the pnpm version in `package.json`.

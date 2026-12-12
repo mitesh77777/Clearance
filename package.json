@@ -17,6 +17,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:demo": "node --env-file=.env.demo ./node_modules/drizzle-kit/bin.cjs migrate",
+    "db:setup:demo:managed": "tsx scripts/setup-demo-db-managed.ts",
+    "demo:index": "tsx scripts/index-demo.ts",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project database",
     "test:e2e": "playwright test",
