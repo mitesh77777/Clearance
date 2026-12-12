@@ -1,19 +1,7 @@
 import { headers } from "next/headers";
+import { operationNames } from "@/components/identity/activity-labels";
 import { getPeople } from "@/server/identity/workspaces";
 import { workspacePage } from "@/server/identity/workspace-page";
-
-const operationNames: Record<string, string> = {
-  "workspace.created": "Workspace created",
-  "team.create": "Team created",
-  "team.membership": "Team membership updated",
-  "publisher.update": "Publishing access updated",
-  "membership.role_changed": "Workspace role updated",
-  "membership.remove": "Workspace access removed",
-  "invitation.create": "Invitation issued",
-  "invitation.accepted": "Invitation accepted",
-  "invitation.revoke": "Invitation revoked",
-  "invitation.delivery_failed": "Invitation delivery failed",
-};
 
 export default async function Page({
   params,

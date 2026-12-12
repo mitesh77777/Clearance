@@ -219,7 +219,56 @@ export async function getPeople(headers: Headers, workspaceId: unknown) {
   });
 }
 
+export async function getSettings(headers: Headers, workspaceId: unknown) {
+  if (!id.safeParse(workspaceId).success)
+    throw new WorkspaceError("unavailable");
+  return asActor(headers, input(id, workspaceId), async (tx) => {
+    const actorRole = await currentRole(tx);
+    if (actorRole === "member") throw new WorkspaceError("unavailable");
+    const [current] = await tx.select().from(workspace);
+    if (!current) throw new WorkspaceError("unavailable");
+    const people = await tx.execute<{
+      id: string;
+      name: string;
+      email: string;
+      role: Role;
+    }>(sql`
+      select d.id, d.name, d.email, m.role
+      from clearance.member_directory() d join clearance.membership m on m.user_id = d.id
+      order by lower(d.name), d.id
+    `);
+    const [usage] = await tx.execute<{
+      workspaceCredits: number;
+      workspaceLimit: number;
+      globalCredits: number;
+      globalLimit: number;
+    }>(sql`
+      select workspace_credits as "workspaceCredits", workspace_limit as "workspaceLimit",
+        global_credits as "globalCredits", global_limit as "globalLimit"
+      from clearance.usage_summary()
+    `);
+    const activity = await tx
+      .select({
+        id: auditEvent.id,
+        operation: auditEvent.operation,
+        createdAt: auditEvent.createdAt,
+      })
+      .from(auditEvent)
+      .orderBy(desc(auditEvent.createdAt))
+      .limit(12);
+    return {
+      ...current,
+      role: actorRole,
+      people: [...people],
+      usage: usage ?? null,
+      activity,
+    };
+  });
+}
+
 const change = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("workspace.rename"), name }),
+  z.object({ operation: z.literal("workspace.transfer"), userId }),
   z.object({ operation: z.literal("team.create"), name }),
   z.object({
     operation: z.literal("team.membership"),
@@ -266,6 +315,31 @@ export async function manageWorkspace(
       tx
         .insert(auditEvent)
         .values({ operation, workspaceId, actorId, details });
+
+    if (operation === "workspace.rename") {
+      const [row] = await tx.execute<{ changed: boolean }>(sql`
+        select clearance.rename_workspace(${changeRequest.name}) as changed
+      `);
+      if (!row?.changed) throw new WorkspaceError("invalid");
+      return;
+    }
+
+    if (operation === "workspace.transfer") {
+      if (actorRole !== "owner" || changeRequest.userId === actorId)
+        throw new WorkspaceError("forbidden");
+      const [target] = await tx.execute<{ email: string }>(sql`
+        select email from clearance.member_directory() where id = ${changeRequest.userId}
+      `);
+      if (!target) throw new WorkspaceError("unavailable");
+      // The loopback demo account stays a read-only member of its sample workspace.
+      if (target.email === localDemoEmail)
+        throw new WorkspaceError("forbidden");
+      const [row] = await tx.execute<{ changed: boolean }>(sql`
+        select clearance.transfer_ownership(${changeRequest.userId}) as changed
+      `);
+      if (!row?.changed) throw new WorkspaceError("unavailable");
+      return;
+    }
 
     if (operation === "team.create") {
       const [created] = await tx

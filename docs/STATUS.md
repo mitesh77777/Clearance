@@ -1,6 +1,6 @@
 # Project status
 
-**12 December 2026 · Milestone 3 knowledge gaps complete locally**
+**12 December 2026 · Milestone 3 complete locally**
 
 Ask combines PostgreSQL full-text search and compatible pgvector results using reciprocal rank fusion. Both branches rank only current readable publications. Sarvam EmbeddingGemma 2 produces 768-dimensional document and query vectors, and DeepSeek V4.1 Flash synthesizes authorized evidence. Ask streams claims with validated references, offers keyword matches during provider failures or budget exhaustion, and distinguishes incomplete guidance from service failures.
 
@@ -52,6 +52,18 @@ The fifth migration applied to the local pgvector database. All 17 unit tests an
 
 The local journey used the deterministic adapter. The employee submitted an unresolved sabbatical question, the owner published a revision, verified it and resolved the gap, and the employee saw the resolved result. The restricted path used the Finance fixture: the owner verified under Finance’s access, could not inspect the restricted evidence, and the Finance submitter confirmed the result. The demo account remained read-only.
 
+**Milestone 3 administration and customer onboarding**
+
+The approved customer journey runs end to end locally: founder admission, verified registration, workspace creation, team setup, employee invitation and acceptance, first document publication and first answer. The founder who creates a workspace can publish the first document to Everyone without a separate self-grant; delegated publishing remains an explicit membership change.
+
+Workspace settings cover the workspace name, ownership, the shared daily AI allowance and recent administrative changes. Owners and admins can rename the workspace. Only the owner can transfer ownership; the previous owner becomes an admin, and the loopback demo account cannot become an owner. Rename and transfer are audited and appear in Activity. The settings view reports the workspace and shared ledger against the same limits used for reservations.
+
+**Milestone 3 administration verification**
+
+The sixth migration applied to the local pgvector database. All 17 unit tests and 16 database tests passed. The database suite covered rename authority, invalid names, usage visibility, ownership transfer, the previous owner becoming an admin, demo-account denial, direct runtime-role denial and concurrent transfers keeping exactly one owner. Database files now run sequentially because they share one PostgreSQL instance and one global index queue.
+
+All 10 Chromium checks passed at 1280 × 800 and 360 × 740, including the complete registration → verification → workspace → team → invitation → publication → first answer journey, invitation revocation taking effect on the next request, and the settings, rename, ownership transfer and activity checks. Formatting, lint, TypeScript and the production build passed. [README](../README.md#try-the-complete-customer-journey-locally) lists the manual steps for the same journey.
+
 **Next**
 
-Milestone 3's gap workflow is complete locally. Workspace settings, ownership transfer and the remaining pilot-administration checks stay in the milestone. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.
+Milestone 3 is complete locally. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.

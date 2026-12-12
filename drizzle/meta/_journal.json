@@ -36,6 +36,13 @@
       "when": 1797074105920,
       "tag": "0004_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797076355578,
+      "tag": "0005_workspace_settings",
+      "breakpoints": true
     }
   ]
 }

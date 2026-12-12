@@ -129,8 +129,21 @@ test("submits a gap from Ask, revises guidance and resolves it", async ({
   });
   await updatePublication(owner.headers, workspace, document, 1, "publish");
   const job = await claimIndexJob(indexer);
-  if (!job) throw new Error("Expected an indexing job.");
-  expect(await finishIndexJob(indexer, job)).toBe(true);
+  if (job) {
+    expect(await finishIndexJob(indexer, job)).toBe(true);
+  } else {
+    // The server's background worker may claim the job before this test does.
+    await expect
+      .poll(async () => {
+        const [row] = await migrator`
+          select status from clearance.index_job
+          where workspace_id = ${workspace} and document_id = ${document}
+          order by created_at desc limit 1
+        `;
+        return row?.status;
+      })
+      .toBe("published");
+  }
 
   const employeeContext = await browser.newContext({
     baseURL: info.project.use.baseURL,

@@ -40,7 +40,22 @@ On loopback, read messages from the [local mailbox](http://127.0.0.1:3000/api/lo
 
 From **People**, a workspace manager can send a colleague invitation. Open the latest invitation in the recipient’s browser session, then create or sign in to the matching verified account and join. Invitation links expire after seven days. Keep the original invitation handy if account verification opens in a separate browser.
 
-In **People**, grant a publisher the intended audience, including the founder if they will publish. Open **Library → New document** to use the sample handbook, paste text or upload a UTF-8 Markdown file. Save the draft, review the saved preview and audience, then publish. Team grants allow publishing to a team. Reading also requires membership in that team.
+The founder who creates a workspace can publish to Everyone immediately, so the first document needs no separate self-grant. Open **Library → New document** to use the sample handbook, paste text or upload a UTF-8 Markdown file. Save the draft, review the saved preview and audience, then publish. To delegate publishing, grant a colleague the intended audience in **People**; a team grant allows publishing to that team, and reading that team’s publications also requires team membership.
+
+## Try the complete customer journey locally
+
+This is the approved onboarding path from registration to the first answer, followed by workspace administration. Apply the latest migration first.
+
+1. Create a founder approval for a synthetic address, as described above, then open [sign-up](http://127.0.0.1:3000/sign-up). Create the account with that address and a password of at least 12 characters.
+2. Open the [local mailbox](http://127.0.0.1:3000/api/local-mail) as **local** with `CLEARANCE_LOCAL_MAIL_KEY`, follow the verification link, then sign in.
+3. Choose **Create workspace**, name it, and create a team on the **Teams** page.
+4. Open **People**, invite a second synthetic address, and accept the invitation in a private window: open the invitation link from the mailbox, create the invited account, verify it, sign in and choose **Join workspace**.
+5. Back as the founder, open **Library → New document**, write a short policy, choose **Everyone in this workspace**, save the draft and publish. Wait for **Live in the Library.**
+6. As the invited colleague, open **Library** to read the publication, then **Ask** a question it answers. Open the citation to inspect the exact paragraph.
+7. As the founder, open **Settings**. Rename the workspace, confirm the daily AI usage figures, then transfer ownership to the colleague. The founder becomes an admin and the colleague becomes the owner.
+8. Open **Activity** to confirm the rename, ownership transfer and any invitation revocation are recorded. Revoke a pending invitation from **People** and reload to confirm it takes effect on the next request.
+
+The settings page reports the workspace and shared daily ledger against the same limits used for reservations. Only the owner can transfer ownership, and the loopback demo account can never become an owner.
 
 ## Try the interactive demo locally
 
@@ -105,7 +120,7 @@ pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links, knowledge-gap submission, owner revision, verification and resolution at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
+The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links, knowledge-gap submission, owner revision, verification and resolution, plus workspace settings, rename and ownership transfer at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
 
 ## Code layout
 
@@ -116,6 +131,7 @@ The unit suite runs independently of Docker. Database tests exercise pgvector an
 | `src/components/gaps/`              | Gap submission dialog, verification result and status presentation            |
 | `src/server/db/`                    | Runtime database connection and Drizzle schema                                |
 | `src/server/gaps/`                  | Reviewed gap submission, owner inbox, verification and resolution             |
+| `src/server/identity/workspaces.ts` | Membership, invitations, teams, publishing grants, settings and ownership     |
 | `src/server/ask/local-ai.ts`        | Repeatable synthetic embeddings and generation from supplied fixture passages |
 | `src/server/identity/local-mail.ts` | Process-local mail sink with explicit draining                                |
 | `tests/{unit,database,browser}/`    | Vitest and Playwright suites                                                  |

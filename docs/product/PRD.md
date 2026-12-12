@@ -132,3 +132,9 @@ The landing page offers one-click access when the operator enables the loopback 
 - A failed verification (insufficient evidence, provider failure, budget exhaustion or changed access) leaves the gap unresolved. A departed submitter leaves the gap unresolved. Access is rechecked when the result is reviewed and when resolution is confirmed.
 - The verification result stores only validated claims and citations. It does not retain the conversation token, raw provider traffic or degraded-search excerpts. Row-level security limits the result to the submitter and, when inspectable, the recipient.
 - A submitter may have at most 20 open gaps. Repeating the same open question for the same document returns the existing gap. Gap events are not added to the administrative audit; document revision and publication remain audited by the existing editorial path.
+
+### Milestone 3 administration — 12 December 2026
+
+- Workspace settings cover workspace details, ownership, the shared daily AI allowance and recent administrative changes. Owners and admins can rename the workspace. Only the owner can transfer ownership; the previous owner becomes an admin so the workspace keeps an administrator. The loopback demo account can never become an owner.
+- The founder who creates a workspace receives publishing authority to Everyone, so the first document can be published without a separate self-grant. Delegated publishing remains an explicit membership change, and team audiences still require a named grant.
+- The settings view reports the workspace and shared ledger against the same limits used for reservations. Rename and ownership transfer are audited and appear in administrative activity.

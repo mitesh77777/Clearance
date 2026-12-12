@@ -54,6 +54,7 @@ export function WorkspaceNavigation({
           {navLink(href + "/people", "People", "people")}
           {navLink(href + "/teams", "Teams", "person")}
           {navLink(href + "/activity", "Activity", "checklist")}
+          {navLink(href + "/settings", "Settings", "settings")}
         </div>
       )}
     </nav>

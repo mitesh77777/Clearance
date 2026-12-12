@@ -83,6 +83,8 @@ export async function manageWorkspaceAction(
   }
   revalidatePath(`/workspaces/${workspaceId}`, "layout");
   const messages: Record<string, string> = {
+    "workspace.rename": "Workspace details saved.",
+    "workspace.transfer": "Workspace ownership transferred.",
     "team.create": "Team created.",
     "team.membership": "Team membership updated.",
     "publisher.update": "Publishing access saved.",
