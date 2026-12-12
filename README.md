@@ -151,7 +151,7 @@ Set `CLEARANCE_GENERATION=fixture` for the deterministic local adapter, or keep 
 
 ## Database and migrations
 
-Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector and creates two local roles. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL.
+Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector, creates the customer and demo databases, and creates separate migrator, app and indexer roles for each. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL. The customer roles cannot connect to `clearance_demo`, and the demo roles cannot connect to `clearance`.
 
 The Next.js Node process runs the local indexing worker using `INDEXER_DATABASE_URL`. The worker polls the durable PostgreSQL queue and resumes expired jobs on restart. Its database role can claim and finish jobs, and the web role handles tenant requests. Index rows record a versioned embedding model and enforce its dimension. Exact vector search uses only compatible embeddings.
 
