@@ -223,7 +223,7 @@ export function AuthForm({
         )}
       </div>
       {!invite && (
-        <div className="identity-links">
+        <div className="identity-links identity-account-links">
           {signIn ? (
             <>
               <Link href="/forgot-password">Forgot password?</Link>

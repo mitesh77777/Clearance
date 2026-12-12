@@ -15,6 +15,14 @@ test("opens the app and applies the design tokens", async ({ page }) => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await expect(page.getByRole("button", { name: "Try Clearance" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText(/Public interactive demo unavailable/),
+  ).toBeVisible();
+  const demo = await page.request.post("/demo", { maxRedirects: 0 });
+  expect(demo.status()).toBe(404);
   const menu = page.getByRole("button", { name: "Open site navigation" });
   if (await menu.isVisible()) {
     await menu.click();
@@ -23,9 +31,11 @@ test("opens the app and applies the design tokens", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(menu).toBeFocused();
     await menu.click();
-    await navigation.getByRole("link", { name: "Fictional preview" }).click();
+    await navigation
+      .getByRole("link", { name: "Sample company policies" })
+      .click();
     await expect(navigation).not.toBeVisible();
-    await expect(page).toHaveURL(/#fictional-preview$/);
+    await expect(page).toHaveURL(/#sample-policies$/);
   }
 });
 

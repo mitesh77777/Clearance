@@ -12,6 +12,8 @@ All four migrations applied to a fresh local pgvector database. All 15 unit test
 
 Sarvam’s live catalog returned both requested models. The four fictional policies published six passages with live 768-dimensional vectors. Live DeepSeek answers cited the travel policy and expense handbook for weekend cab eligibility, then resolved the lost-receipt follow-up. A separate live Finance answer cited the restricted exception guide. The employee and owner both received an unavailable response for that exact citation. The source panel was inspected at 1280 × 800 and 360 × 740, with keyboard focus return and conversation reset verified.
 
+All three Chromium checks passed at 1280 × 800. The 360 × 740 run exposed inconsistent editor reads during index activation. The editor now reads current publication and version history in one database snapshot, and all three narrow checks passed on the production rebuild. The browser journey covers keyboard citation inspection and return, conversation reset, insufficient evidence, and owner denial outside the document audience.
+
 **Milestone 1 foundation**
 
 Clearance supports verified founder onboarding, colleague invitations, team membership and explicit publishing grants. The Library searches published titles and policy text using current workspace and audience membership. Its reader shows ownership, audience, publication and effective dates, with links to exact paragraphs. Document owners and assigned publishers have a separate workspace for drafts, preview, publication and version history.

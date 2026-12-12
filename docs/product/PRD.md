@@ -118,3 +118,7 @@ The initial release is a production-grade portfolio project for one developer wi
 - Ask supports temporary follow-ups, comparisons, summaries and drafting. Every turn retrieves fresh evidence under current readership. Prior user questions and revalidated source references can guide retrieval. Generated answers are never used as evidence. Workspace and identity changes clear the conversation.
 - Live output is delivered as individual, citation-validated claims. Unresolved questions and degraded search have separate states. Copying a draft returns the draft text for the reader to review and send.
 - Local live AI is scoped to an explicitly configured fictional workspace. Knowledge gaps, the public demo and customer deployment remain under their existing release milestones.
+
+### Local demo entry — 11 December 2026
+
+The landing page offers one-click access when the operator enables the loopback demo. It signs in a disposable, read-only member of Juniper Studio. The account uses the existing authentication throttle, AI budget, readership checks, citation lookup and temporary follow-up state. It cannot enter another workspace or accept an invitation. The public site identifies the interactive demo as unavailable until its separate synthetic deployment and abuse controls are ready.

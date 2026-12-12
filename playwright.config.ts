@@ -19,6 +19,7 @@ export default defineConfig({
     url: baseURL,
     env: {
       BETTER_AUTH_URL: baseURL,
+      CLEARANCE_LOCAL_DEMO: "0",
       CLEARANCE_EMBEDDINGS: "local",
       CLEARANCE_GENERATION: "fixture",
     },

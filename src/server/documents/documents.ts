@@ -329,9 +329,13 @@ export async function getDocumentEditor(
 ) {
   const workspaceId = workspaceKey(workspace);
   const documentId = workspaceKey(target);
-  return asActor(headers, workspaceId, async (tx) => {
-    const options = await choices(tx, documentId);
-    const [draft] = await tx.execute<Draft>(sql`
+  // The worker can activate a version between reads of the publication and its history.
+  return asActor(
+    headers,
+    workspaceId,
+    async (tx) => {
+      const options = await choices(tx, documentId);
+      const [draft] = await tx.execute<Draft>(sql`
       select draft.revision, draft.title, draft.source, draft.format, draft.effective_on::text as "effectiveOn",
         draft.everyone, draft.team_ids as teams, doc.owner_id as owner,
         array(select e.user_id from clearance.document_editor e
@@ -340,8 +344,8 @@ export async function getDocumentEditor(
         on (doc.workspace_id, doc.id) = (draft.workspace_id, draft.document_id)
       where draft.workspace_id = ${workspaceId}::uuid and draft.document_id = ${documentId}::uuid
     `);
-    if (!draft) throw new WorkspaceError("unavailable");
-    const history = await tx.execute<HistoryEntry>(sql`
+      if (!draft) throw new WorkspaceError("unavailable");
+      const history = await tx.execute<HistoryEntry>(sql`
       select v.id, v.revision, v.title, j.status, v.created_at::text as "createdAt",
         j.published_at::text as "publishedAt", j.failure
       from clearance.index_job j join clearance.document_version v
@@ -349,36 +353,38 @@ export async function getDocumentEditor(
       where v.workspace_id = ${workspaceId}::uuid and v.document_id = ${documentId}::uuid
       order by v.revision desc, v.created_at desc
     `);
-    const canPublish =
-      (options.publication?.canChange ?? true) &&
-      (draft.everyone
-        ? options.everyone
-        : draft.teams.every((id) =>
-            options.teams.some((team) => team.id === id && team.granted),
-          ));
-    const [access] = await tx.execute<{ readable: boolean }>(sql`
+      const canPublish =
+        (options.publication?.canChange ?? true) &&
+        (draft.everyone
+          ? options.everyone
+          : draft.teams.every((id) =>
+              options.teams.some((team) => team.id === id && team.granted),
+            ));
+      const [access] = await tx.execute<{ readable: boolean }>(sql`
       select clearance.can_read_publication(${workspaceId}::uuid, ${documentId}::uuid) as readable
     `);
-    const reindex =
-      canPublish &&
-      options.publication &&
-      sarvamKey(workspaceId, "embedding") &&
-      (
-        await tx.execute<{ allowed: boolean }>(sql`
+      const reindex =
+        canPublish &&
+        options.publication &&
+        sarvamKey(workspaceId, "embedding") &&
+        (
+          await tx.execute<{ allowed: boolean }>(sql`
         select clearance.reindex_publication(
           ${documentId}::uuid, ${draft.revision}, ${sarvamEmbeddingModel}, false
         ) as allowed
       `)
-      )[0]?.allowed;
-    return {
-      options,
-      draft,
-      history: [...history],
-      canPublish,
-      canRead: access?.readable ?? false,
-      canReindex: !!reindex,
-    };
-  });
+        )[0]?.allowed;
+      return {
+        options,
+        draft,
+        history: [...history],
+        canPublish,
+        canRead: access?.readable ?? false,
+        canReindex: !!reindex,
+      };
+    },
+    { isolationLevel: "repeatable read" },
+  );
 }
 
 export async function getEditorialVersion(

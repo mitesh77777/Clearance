@@ -6,6 +6,11 @@ import { z } from "zod";
 import { db } from "../db/client";
 import { account, session, user, verification } from "../db/schema";
 import { appOrigin, sendMail } from "./mail";
+import {
+  localDemoEmail,
+  localDemoOrigin,
+  localDemoWorkspace,
+} from "./local-demo";
 
 const registration = z.object({
   name: z.string().trim().min(1).max(80),
@@ -35,6 +40,10 @@ function createAuth() {
     logger: { disabled: true },
     telemetry: { enabled: false },
     onAPIError: { onError: () => {} },
+    rateLimit: {
+      enabled:
+        process.env.NODE_ENV === "production" || Boolean(localDemoOrigin()),
+    },
     session: { cookieCache: { enabled: false } },
     emailAndPassword: {
       enabled: true,
@@ -63,6 +72,13 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (
+          (ctx.path === "/sign-in/email" || ctx.path === "/sign-up/email") &&
+          typeof ctx.body?.email === "string" &&
+          ctx.body.email.trim().toLowerCase() === localDemoEmail &&
+          !localDemoOrigin()
+        )
+          throw new APIError("FORBIDDEN");
         if (ctx.path !== "/sign-up/email") return;
         const input = registration.safeParse({
           name: ctx.body?.name,
@@ -95,5 +111,26 @@ export async function verifiedActor(requestHeaders: Headers) {
     headers: requestHeaders,
     query: { disableRefresh: true },
   });
-  return result?.user.emailVerified ? result.user : null;
+  const actor = result?.user.emailVerified ? result.user : null;
+  if (actor?.email !== localDemoEmail) return actor;
+  if (!localDemoOrigin()) return null;
+
+  // Recheck this account's isolation for every application entry point.
+  return db().transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('clearance.actor', ${actor.id}, true)`,
+    );
+    const memberships = await tx.execute<{ id: string; role: string }>(
+      sql`select id, role from clearance.my_workspaces()`,
+    );
+    const [admission] = await tx.execute<{ allowed: boolean }>(
+      sql`select clearance.can_found_workspace() as allowed`,
+    );
+    return memberships.length === 1 &&
+      memberships[0]?.id === localDemoWorkspace &&
+      memberships[0].role === "member" &&
+      !admission?.allowed
+      ? actor
+      : null;
+  });
 }

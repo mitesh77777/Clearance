@@ -6,12 +6,18 @@ import {
 } from "../src/server/documents/documents";
 import { databaseUrl } from "../src/server/env";
 import { auth, verifiedActor } from "../src/server/identity/auth";
+import {
+  localDemoEmail,
+  localDemoOrigin,
+  localDemoPassword,
+  localDemoWorkspace,
+} from "../src/server/identity/local-demo";
 import { appOrigin } from "../src/server/identity/mail";
 
-const workspace = "35a9b3b5-17d0-4e01-8da8-5f3b74855d6b";
+const workspace = localDemoWorkspace;
 const finance = "fffc9bbd-1c43-4254-8b27-69a636ed774d";
 const name = "Juniper Studio";
-const people = [
+const personas = [
   { name: "Morgan Lee", email: "owner@juniper.clearance.test", role: "owner" },
   {
     name: "Sam Rivera",
@@ -67,6 +73,7 @@ const documents = [
 async function seed() {
   const origin = appOrigin();
   const password = process.env.CLEARANCE_FIXTURE_PASSWORD;
+  const demo = localDemoOrigin();
   if (
     !["127.0.0.1", "localhost"].includes(new URL(origin).hostname) ||
     !password ||
@@ -76,49 +83,74 @@ async function seed() {
       "Use the loopback origin and set CLEARANCE_FIXTURE_PASSWORD (12 characters minimum).",
     );
   }
-  const migrator = postgres(databaseUrl("MIGRATION_DATABASE_URL"), { max: 1 });
+  const migratorUrl = databaseUrl("MIGRATION_DATABASE_URL");
+  if (demo) {
+    const runtime = new URL(databaseUrl("DATABASE_URL"));
+    const migration = new URL(migratorUrl);
+    if (
+      runtime.host !== migration.host ||
+      runtime.pathname !== migration.pathname
+    )
+      throw new Error(
+        "Use the same loopback database for demo seeding and runtime.",
+      );
+  }
+  const migrator = postgres(migratorUrl, { max: 1 });
+  const people = [
+    ...personas,
+    ...(demo
+      ? [
+          {
+            email: localDemoEmail,
+            name: "Demo visitor",
+            role: "member",
+          } as const,
+        ]
+      : []),
+  ];
   try {
     const existing =
       await migrator`select name from clearance.workspace where id = ${workspace}`;
     if (existing.length && existing[0]?.name !== name)
       throw new Error("Fixture workspace ID is already used.");
-    const post = (operation: string, body: object) =>
-      auth().handler(
-        new Request(origin + "/api/auth/" + operation, {
-          method: "POST",
-          headers: { Origin: origin, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-      );
+    const authHeaders = new Headers({ Origin: origin });
     const users: ((typeof people)[number] & {
       id: string;
       headers: Headers;
     })[] = [];
     for (const person of people) {
       const { email } = person;
+      const accountPassword =
+        email === localDemoEmail ? localDemoPassword : password;
       const found =
         await migrator`select id from clearance.auth_user where email = ${email}`;
       if (!found.length) {
         await migrator`insert into clearance.founder_admission (email, expires_at)
           values (${email}, now() + interval '1 day') on conflict (email) do nothing`;
-        const signup = await post("sign-up/email", {
-          email,
-          name: person.name,
-          password,
+        const signup = await auth().api.signUpEmail({
+          headers: authHeaders,
+          body: { email, name: person.name, password: accountPassword },
+          asResponse: true,
         });
         if (!signup.ok) throw new Error("Could not create a fixture account.");
         await migrator`update clearance.auth_user set email_verified = true where email = ${email}`;
         await migrator`delete from clearance.founder_admission where email = ${email}`;
       }
-      const signin = await post("sign-in/email", { email, password });
+      const signin = await auth().api.signInEmail({
+        headers: authHeaders,
+        body: { email, password: accountPassword },
+        asResponse: true,
+      });
       const headers = new Headers({
         cookie: signin.headers
           .getSetCookie()
           .map((value) => value.split(";")[0])
           .join("; "),
       });
-      const actor = signin.ok ? await verifiedActor(headers) : null;
-      if (!actor)
+      const actor = signin.ok
+        ? (await auth().api.getSession({ headers }))?.user
+        : null;
+      if (!actor?.emailVerified)
         throw new Error(
           "Could not sign in to a fixture account. Use its original fixture password.",
         );
@@ -138,6 +170,13 @@ async function seed() {
       await tx`insert into clearance.publisher_team (workspace_id, team_id, user_id)
         values (${workspace}, ${finance}, ${owner.id}) on conflict do nothing`;
     });
+    if (demo) {
+      const visitor = users.find((person) => person.email === localDemoEmail);
+      if (!visitor || !(await verifiedActor(visitor.headers)))
+        throw new Error(
+          "The local demo account is outside its sample workspace.",
+        );
+    }
     for (const document of documents) {
       const [prior] = await migrator`select document_id, revision
         from clearance.document_draft where workspace_id = ${workspace} and title = ${document.title}`;

@@ -233,6 +233,18 @@
   .danger {
     color: #8b322b;
   }
+  .identity-account-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.65rem;
+  }
+  .identity-account-links a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
   .fields {
     display: grid;
     justify-items: start;

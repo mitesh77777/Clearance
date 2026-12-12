@@ -12,7 +12,7 @@ export function IdentityLayout({ children }: { children: ReactNode }) {
         <div className="identity-card">{children}</div>
         <aside className="identity-aside" aria-label="About Clearance">
           <div className="identity-example">
-            <p className="identity-example-label">Fictional policy example</p>
+            <p className="identity-example-label">Sample company policy</p>
             <p className="identity-example-title">Travel and expenses</p>
             <blockquote>
               Keep the itemised receipt and submit it with your expense claim.

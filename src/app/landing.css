@@ -608,6 +608,9 @@
     .landing-actions .landing-button {
       width: 100%;
     }
+    .landing-actions .demo-entry {
+      width: 100%;
+    }
     .landing-preview {
       font-size: 0.875rem;
     }

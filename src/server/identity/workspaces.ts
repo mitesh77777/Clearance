@@ -12,6 +12,7 @@ import {
   workspace,
 } from "../db/schema";
 import { verifiedActor } from "./auth";
+import { localDemoEmail, localDemoWorkspace } from "./local-demo";
 import { appOrigin, sendMail } from "./mail";
 
 const id = z.uuid();
@@ -52,26 +53,32 @@ function input<T>(schema: z.ZodType<T>, value: unknown): T {
 export async function asActor<T>(
   headers: Headers,
   workspaceId: string | null,
-  run: (tx: Transaction, actorId: string) => Promise<T>,
+  run: (tx: Transaction, actorId: string, isDemo?: boolean) => Promise<T>,
+  options?: Parameters<ReturnType<typeof db>["transaction"]>[1],
 ) {
   const actor = await verifiedActor(headers);
   if (!actor) throw new WorkspaceError("signed-out");
+  const isDemo = actor.email === localDemoEmail;
+  if (isDemo && workspaceId && workspaceId !== localDemoWorkspace)
+    throw new WorkspaceError("unavailable");
   return db().transaction(async (tx) => {
     await tx.execute(sql`
       select set_config('clearance.actor', ${actor.id}, true),
         set_config('clearance.workspace', ${workspaceId ?? ""}, true)
     `);
-    return run(tx, actor.id);
-  });
+    return run(tx, actor.id, isDemo);
+  }, options);
 }
 
 export async function workspaceChoices(headers: Headers) {
-  return asActor(headers, null, async (tx) => {
+  return asActor(headers, null, async (tx, _actor, isDemo) => {
     const workspaces = await tx.execute<{
       id: string;
       name: string;
       role: Role;
-    }>(sql`select * from clearance.my_workspaces()`);
+    }>(sql`select * from clearance.my_workspaces()
+      where ${!isDemo} or id = ${localDemoWorkspace}::uuid`);
+    if (isDemo) return { workspaces: [...workspaces], canCreate: false };
     const [row] = await tx.execute<{ allowed: boolean }>(
       sql`select clearance.can_found_workspace() as allowed`,
     );
@@ -81,7 +88,8 @@ export async function workspaceChoices(headers: Headers) {
 
 export async function createWorkspace(headers: Headers, value: unknown) {
   const workspaceName = input(name, value);
-  return asActor(headers, null, async (tx) => {
+  return asActor(headers, null, async (tx, _actor, isDemo) => {
+    if (isDemo) throw new WorkspaceError("forbidden");
     const [row] = await tx.execute<{ id: string | null }>(
       sql`select clearance.create_workspace(${workspaceName}) as id`,
     );
@@ -92,7 +100,8 @@ export async function createWorkspace(headers: Headers, value: unknown) {
 
 export async function acceptInvitation(headers: Headers, value: unknown) {
   const token = input(id, value);
-  return asActor(headers, null, async (tx) => {
+  return asActor(headers, null, async (tx, _actor, isDemo) => {
+    if (isDemo) throw new WorkspaceError("invite");
     const [row] = await tx.execute<{ id: string | null }>(
       sql`select clearance.accept_invitation(${token}::uuid) as id`,
     );

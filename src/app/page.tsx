@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { BrandMark, Wordmark } from "@/components/brand";
+import { DemoEntry } from "@/components/identity/demo-entry";
 import { MarketingMenu } from "@/components/marketing-menu";
 import { Icon } from "@/components/ui/icon";
+import { localDemoOrigin } from "@/server/identity/local-demo";
 import "./landing.css";
 
 const features = [
@@ -46,18 +49,18 @@ const steps = [
 ] as const;
 
 const policy =
-  "After a weekend on-call shift, employees can claim a cab home if they finish at 10 p.m. or later and public transit is unavailable.";
+  "Employees on the scheduled weekend on-call rotation can claim a licensed cab for travel to or from the office when an incident requires an on-site response.";
 
 function ProductPreview() {
   return (
     <figure
       className="landing-preview"
-      id="fictional-preview"
+      id="sample-policies"
       tabIndex={-1}
-      aria-label="Fictional example of a question, answer and source"
+      aria-label="Illustration using sample company policies"
     >
       <figcaption>
-        <BrandMark /> Clearance <span>Fictional example</span>
+        <BrandMark /> Clearance <span>Sample workspace preview</span>
       </figcaption>
       <div className="preview-body">
         <div className="preview-nav" aria-hidden="true">
@@ -81,13 +84,13 @@ function ProductPreview() {
             <Icon name="sparkle" />
             <div>
               <p>
-                <strong>Eligibility.</strong> You can claim a cab if your shift
-                ends at 10 p.m. or later and public transit is unavailable.{" "}
+                <strong>Eligibility.</strong> Scheduled on-call employees can
+                claim a cab for an incident that requires an on-site response.{" "}
                 <b className="preview-number">1</b>
               </p>
               <p>
-                <strong>Receipt.</strong> Keep the itemized cab receipt with
-                your expense claim. <b className="preview-number">2</b>
+                <strong>Receipt.</strong> Attach the itemized cab receipt and
+                link the incident ticket. <b className="preview-number">2</b>
               </p>
             </div>
           </div>
@@ -126,7 +129,26 @@ function ProductPreview() {
   );
 }
 
-export default function Home() {
+const demoMessages: Record<string, string> = {
+  "active-session":
+    "Sign out of your current workspace before opening the sample workspace.",
+  limited:
+    "The demo has received too many sign-in attempts. Try again shortly.",
+  unavailable:
+    "The local sample workspace isn’t ready. Finish setup and wait for the sample policies to publish.",
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ demo?: string | string[] }>;
+}) {
+  const [request, query] = await Promise.all([headers(), searchParams]);
+  const demoEnabled = request.get("host") === localDemoOrigin()?.host;
+  const demoMessage =
+    typeof query.demo === "string" && Object.hasOwn(demoMessages, query.demo)
+      ? demoMessages[query.demo]
+      : undefined;
   return (
     <div className="landing">
       <a className="skip-link" href="#landing-main">
@@ -137,7 +159,7 @@ export default function Home() {
         <nav aria-label="Product">
           <a href="#product">Product</a>
           <a href="#how-it-works">How it works</a>
-          <a href="#fictional-preview">Preview</a>
+          <a href="#demo">{demoEnabled ? "Interactive demo" : "Demo"}</a>
         </nav>
         <div className="landing-header-actions">
           <Link className="landing-text-button" href="/sign-in">
@@ -145,13 +167,17 @@ export default function Home() {
           </Link>
           <a
             className="landing-button landing-secondary"
-            href="#fictional-preview"
+            href="#sample-policies"
           >
-            Fictional preview
+            Sample policies
           </a>
-          <Link className="landing-button" href="/workspaces">
-            Open workspace
-          </Link>
+          {demoEnabled ? (
+            <DemoEntry />
+          ) : (
+            <Link className="landing-button" href="/workspaces">
+              Open workspace
+            </Link>
+          )}
         </div>
         <MarketingMenu />
       </header>
@@ -167,14 +193,18 @@ export default function Home() {
               workspaces.
             </p>
             <div className="landing-actions">
-              <Link className="landing-button" href="/workspaces">
-                Open Clearance <Icon name="arrow" />
-              </Link>
+              {demoEnabled ? (
+                <DemoEntry />
+              ) : (
+                <Link className="landing-button" href="/workspaces">
+                  Open Clearance <Icon name="arrow" />
+                </Link>
+              )}
               <a
                 className="landing-button landing-secondary"
-                href="#fictional-preview"
+                href="#sample-policies"
               >
-                See fictional preview
+                Sample company policies
               </a>
             </div>
           </div>
@@ -242,18 +272,32 @@ export default function Home() {
           </div>
         </section>
         <div className="landing-container">
-          <section className="landing-cta">
+          <section className="landing-cta" id="demo">
             <div>
-              <h2>See how an answer links back to your policies.</h2>
+              <h2>
+                {demoEnabled
+                  ? "Try the interactive demo."
+                  : "See how an answer links back to your policies."}
+              </h2>
               <p>
-                Explore the fictional preview. Public demo and evaluation access
-                are upcoming.
+                {demoEnabled
+                  ? "Ask a question about sample company policies, inspect a citation and ask a follow-up. This demo runs locally."
+                  : "Public interactive demo unavailable. You can still see how citations work in the sample workspace preview."}
               </p>
+              {demoEnabled && demoMessage && (
+                <p className="notice" role="alert">
+                  {demoMessage}
+                </p>
+              )}
             </div>
             <div className="landing-actions">
-              <a className="landing-button" href="#fictional-preview">
-                See fictional preview <Icon name="arrow" />
-              </a>
+              {demoEnabled ? (
+                <DemoEntry />
+              ) : (
+                <a className="landing-button" href="#sample-policies">
+                  Sample company policies <Icon name="arrow" />
+                </a>
+              )}
               <Link
                 className="landing-button landing-secondary"
                 href="/sign-in"
@@ -280,7 +324,8 @@ export default function Home() {
           </div>
           <div>
             <strong>Resources</strong>
-            <a href="#fictional-preview">Fictional preview</a>
+            <a href="#sample-policies">Sample company policies</a>
+            <a href="#demo">Demo</a>
             <Link href="/sign-in">Sign in</Link>
           </div>
         </nav>

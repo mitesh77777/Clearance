@@ -40,8 +40,11 @@ export function MarketingMenu() {
           <a href="#how-it-works" onClick={close}>
             How it works
           </a>
-          <a href="#fictional-preview" onClick={close}>
-            Fictional preview
+          <a href="#sample-policies" onClick={close}>
+            Sample company policies
+          </a>
+          <a href="#demo" onClick={close}>
+            Demo
           </a>
           <Link href="/sign-in" onNavigate={close}>
             Sign in

@@ -42,15 +42,19 @@ From **People**, a workspace manager can send a colleague invitation. Open the l
 
 In **People**, grant a publisher the intended audience, including the founder if they will publish. Open **Library → New document** to use the sample handbook, paste text or upload a UTF-8 Markdown file. Save the draft, review the saved preview and audience, then publish. Team grants allow publishing to a team. Reading also requires membership in that team.
 
-## Try live Ask with Juniper Studio
+## Try the interactive demo locally
 
-On the loopback server, set the optional Sarvam values from `.env.example` in your ignored `.env`. Choose a fixture password of at least 12 characters, then seed the accounts and queue the fictional policies.
+Use the disposable loopback database from the local setup above. In your ignored `.env`, enable `CLEARANCE_LOCAL_DEMO=1` and set the Juniper Studio workspace ID and Sarvam settings from `.env.example`. Set your own `CLEARANCE_FIXTURE_PASSWORD` of at least 12 characters for the editor and other test personas. Run the seed script to create the sample accounts and queue their policies.
 
 ```sh
 pnpm exec tsx scripts/seed-fictional.ts
 ```
 
-Start or restart the app so its worker can publish the queued documents. Sign in as `employee@juniper.clearance.test`, `owner@juniper.clearance.test` or `finance@juniper.clearance.test` using the password you set. Choose **Juniper Studio → Ask**. The Finance account can inspect the Finance-only exception guide. Try asking about cab eligibility, then follow up with “What if I lost the receipt?” or “Does that apply to contractors?”
+Start or restart the app bound to the loopback address in `BETTER_AUTH_URL` and wait for its indexing worker to publish the sample policies. Open the landing page and select **Try Clearance** to go straight to **Juniper Studio → Ask**. Ask “Can I claim a cab after weekend on-call, and what receipt do I need?” Open a citation, then ask “What if I lost the receipt?”
+
+To test the sign-in form manually, use the local sample account `demo@juniper.clearance.test` with password `juniper-sample-access`. These are disposable test credentials for the loopback demo. The demo account is a read-only member of Juniper Studio and uses the standard sign-in throttle and workspace AI budget. Keep the demo disabled on deployments and customer databases. The public interactive demo remains unavailable.
+
+For permission testing, the existing `employee@juniper.clearance.test`, `owner@juniper.clearance.test` and `finance@juniper.clearance.test` accounts use the fixture password you set. Finance can inspect the Finance-only exception guide.
 
 The two Sarvam operations are independently enabled for the configured fictional workspace. Ask uses DeepSeek V4.1 Flash through Chat Completions V2 and EmbeddingGemma 2’s 768-dimensional retrieval vectors. Outside the live fixture, Ask offers authorized keyword matches by default. Browser tests opt into a labelled deterministic adapter. [Generation model](https://docs.sarvam.ai/api/token-factory/models/deepseek-v4.1-flash-1017) · [Embedding model](https://docs.sarvam.ai/api/token-factory/models/embeddinggemma-2)
 
