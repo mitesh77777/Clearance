@@ -16,10 +16,12 @@ import {
   type SourceDetail,
   sourceKey,
 } from "@/ask-contract";
+import type { GapRecipient } from "@/gap-contract";
 import {
   DisplayDate,
   DocumentText,
 } from "@/components/documents/document-text";
+import { GapSubmitDialog } from "@/components/gaps/gap-submit";
 import { Icon } from "@/components/ui/icon";
 import { inlineParts } from "@/server/documents/content";
 
@@ -94,15 +96,23 @@ function RichText({ text }: { text: string }) {
 export function AskDesk({
   workspace,
   starters,
+  canSubmitGap,
+  recipients,
 }: {
   workspace: string;
   starters: { label: string; question: string }[];
+  canSubmitGap: boolean;
+  recipients: GapRecipient[];
 }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [stage, setStage] = useState<keyof typeof stages | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
+  const [gapQuestion, setGapQuestion] = useState<string | null>(null);
+  const [gapPreferredDocument, setGapPreferredDocument] = useState<
+    string | undefined
+  >();
   const [selected, setSelected] = useState<{
     key: string;
   }>();
@@ -114,6 +124,7 @@ export function AskDesk({
   const sourceRequest = useRef<AbortController | null>(null);
   const sourceDialog = useRef<HTMLDialogElement>(null);
   const sourceTrigger = useRef<HTMLButtonElement | null>(null);
+  const gapTrigger = useRef<HTMLButtonElement | null>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
   const reading = useRef<HTMLDivElement>(null);
   const endpoint = "/api/ask/" + workspace;
@@ -308,6 +319,26 @@ export function AskDesk({
     sourceTrigger.current = null;
   }
 
+  function openGap(
+    event: MouseEvent<HTMLButtonElement>,
+    prompt: string,
+    result: AskResult,
+  ) {
+    gapTrigger.current = event.currentTarget;
+    setGapQuestion(prompt);
+    setGapPreferredDocument(
+      result.claims.flatMap((claim) => claim.sources)[0]?.document,
+    );
+  }
+
+  function closeGap() {
+    setGapQuestion(null);
+    setGapPreferredDocument(undefined);
+    if (gapTrigger.current?.isConnected)
+      gapTrigger.current.focus({ preventScroll: true });
+    gapTrigger.current = null;
+  }
+
   async function copy(content: Claim[]) {
     const draft = content.filter((claim) => claim.kind === "draft");
     const text = (draft.length ? draft : content)
@@ -412,6 +443,20 @@ export function AskDesk({
                   ))}
                 </ul>
               )}
+              {canSubmitGap &&
+                !busy &&
+                (turn.result?.kind === "partial" ||
+                  turn.result?.kind === "insufficient") && (
+                  <button
+                    type="button"
+                    className="gap-trigger"
+                    onClick={(event) =>
+                      openGap(event, turn.question, turn.result!)
+                    }
+                  >
+                    Submit a gap <span aria-hidden="true">→</span>
+                  </button>
+                )}
               {turn.result?.kind === "insufficient" && (
                 <Link href={library} prefetch={false}>
                   Open Library
@@ -785,6 +830,15 @@ export function AskDesk({
           )}
         </div>
       </dialog>
+      {gapQuestion !== null && (
+        <GapSubmitDialog
+          workspace={workspace}
+          question={gapQuestion}
+          preferredDocument={gapPreferredDocument}
+          recipients={recipients}
+          onClose={closeGap}
+        />
+      )}
     </div>
   );
 }

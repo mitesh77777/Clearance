@@ -13,12 +13,14 @@ export function WorkspaceShell({
   choices,
   account,
   documents,
+  gaps,
   children,
 }: {
   workspace: { id: string; name: string; role: string };
   choices: { id: string; name: string }[];
   account: string;
   documents: boolean;
+  gaps: boolean;
   children: ReactNode;
 }) {
   const base = "/workspaces/" + workspace.id;
@@ -98,6 +100,7 @@ export function WorkspaceShell({
             href={base}
             admin={admin}
             documents={documents}
+            gaps={gaps}
           />
           <div className="workspace-access">
             <span>
@@ -131,6 +134,7 @@ export function WorkspaceShell({
           href={base}
           admin={admin}
           documents={documents}
+          gaps={gaps}
           onNavigate={() => navigation.current?.close()}
         />
       </dialog>

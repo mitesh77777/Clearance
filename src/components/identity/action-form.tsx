@@ -11,6 +11,7 @@ export function ActionForm({
   compact,
   confirmation,
   focusAfter,
+  pendingLabel = "Saving…",
   triggerClass = "link-button danger",
 }: {
   action: (state: ActionResult | null, form: FormData) => Promise<ActionResult>;
@@ -19,6 +20,7 @@ export function ActionForm({
   compact?: boolean;
   confirmation?: string;
   focusAfter?: string;
+  pendingLabel?: string;
   triggerClass?: string;
 }) {
   const [result, submit, pending] = useActionState(action, null);
@@ -45,6 +47,11 @@ export function ActionForm({
 
   const feedback = (
     <div className="action-feedback" aria-live="polite" aria-atomic="true">
+      {pending && (
+        <p className="hint" role="status">
+          {pendingLabel}
+        </p>
+      )}
       {result && (
         <p className={`notice${result.error ? " error" : ""}`}>
           {result.message}
@@ -90,7 +97,7 @@ export function ActionForm({
                 Cancel
               </button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : label}
+                {pending ? pendingLabel : label}
               </Button>
             </div>
             {feedback}
@@ -107,7 +114,7 @@ export function ActionForm({
     >
       {children}
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : label}
+        {pending ? pendingLabel : label}
       </Button>
       {feedback}
     </form>

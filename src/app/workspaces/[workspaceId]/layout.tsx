@@ -35,6 +35,7 @@ export default async function Layout({
       choices={workspaces.map(({ id, name }) => ({ id, name }))}
       account={actor?.name || "Account"}
       documents={permissions.canCreate || permissions.canEdit}
+      gaps={!workspace.isDemo}
     >
       {children}
     </WorkspaceShell>

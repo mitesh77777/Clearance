@@ -62,6 +62,19 @@ The two Sarvam operations are independently enabled for the configured fictional
 
 For an existing publication with the legacy local index in the fictional workspace, open its editor and choose **Reindex for Ask**. This queues the saved publication through the same atomic path as a replacement. The old version stays readable while the job runs, and old citations become stale when the new version activates. If a newer draft exists, review and publish the draft through the ordinary flow.
 
+## Try the knowledge gap workflow locally
+
+Apply the latest migration and use the seeded Juniper Studio workspace. The read-only demo account cannot submit gaps; sign in with the employee, owner or finance fixture account and the `CLEARANCE_FIXTURE_PASSWORD` you set.
+
+1. Sign in as `employee@juniper.clearance.test` and open **Ask**. Ask a question the published policies do not answer, such as “Who approves a sabbatical?”. When the answer reports insufficient evidence, choose **Submit a gap**, review the question and the visible document owner, and confirm.
+2. Open **Gaps** to see the submission. Sign out and sign in as `owner@juniper.clearance.test`. Open **Gaps → Assigned to me**, start review, open the document editor, add guidance, save and publish.
+3. Return to the gap and choose **Verify resolution**. The owner sees the result only when every cited passage is readable to them. Resolve the gap after reviewing it.
+4. Sign back in as the employee and open **Gaps**. The resolved item shows the verification result under the employee’s access.
+
+For the submitter-review path, sign in as `finance@juniper.clearance.test`, ask about the restricted exception guide, and submit a gap to the owner. The owner can revise and publish the restricted guide but cannot read its published evidence. Verification therefore moves the gap to the Finance submitter, who reviews the result and confirms resolution.
+
+Set `CLEARANCE_GENERATION=fixture` for the deterministic local adapter, or keep `sarvam` for live generation in the loopback fictional workspace. The gap workflow uses the existing workspace AI budget and citation validation.
+
 ## Database and migrations
 
 Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector and creates two local roles. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL.
@@ -92,7 +105,7 @@ pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links and keyboard navigation at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
+The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links, knowledge-gap submission, owner revision, verification and resolution at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
 
 ## Code layout
 
@@ -100,7 +113,9 @@ The unit suite runs independently of Docker. Database tests exercise pgvector an
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | `src/app/`                          | App Router routes, root layout and Tailwind semantic design tokens            |
 | `src/components/ui/`                | Shared UI primitives, starting with a Radix-composed button/link              |
+| `src/components/gaps/`              | Gap submission dialog, verification result and status presentation            |
 | `src/server/db/`                    | Runtime database connection and Drizzle schema                                |
+| `src/server/gaps/`                  | Reviewed gap submission, owner inbox, verification and resolution             |
 | `src/server/ask/local-ai.ts`        | Repeatable synthetic embeddings and generation from supplied fixture passages |
 | `src/server/identity/local-mail.ts` | Process-local mail sink with explicit draining                                |
 | `tests/{unit,database,browser}/`    | Vitest and Playwright suites                                                  |

@@ -1,8 +1,10 @@
 import { headers } from "next/headers";
 import { AskDesk } from "@/components/ask/ask-desk";
 import { library } from "@/server/documents/documents";
+import { gapContext } from "@/server/gaps/gaps";
 import { getWorkspace } from "@/server/identity/workspaces";
 import { workspacePage } from "@/server/identity/workspace-page";
+import "../gaps/gaps.css";
 import "./ask.css";
 
 const juniper = new Map([
@@ -36,10 +38,11 @@ export default async function AskPage({
 }) {
   const { workspaceId } = await params;
   const request = await headers();
-  const [workspace, publications] = await workspacePage(
+  const [workspace, publications, gaps] = await workspacePage(
     Promise.all([
       getWorkspace(request, workspaceId),
       library(request, workspaceId, "", undefined),
+      gapContext(request, workspaceId),
     ]),
   );
   const titles = publications.documents.map(({ title }) => title);
@@ -60,6 +63,8 @@ export default async function AskPage({
       key={workspace.id + "/" + workspace.actorId}
       workspace={workspace.id}
       starters={starters}
+      canSubmitGap={gaps.canSubmit}
+      recipients={gaps.recipients}
     />
   );
 }

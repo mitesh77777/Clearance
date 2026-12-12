@@ -1,6 +1,6 @@
 # Project status
 
-**11 December 2026 · Milestone 2 complete locally**
+**12 December 2026 · Milestone 3 knowledge gaps complete locally**
 
 Ask combines PostgreSQL full-text search and compatible pgvector results using reciprocal rank fusion. Both branches rank only current readable publications. Sarvam EmbeddingGemma 2 produces 768-dimensional document and query vectors, and DeepSeek V4.1 Flash synthesizes authorized evidence. Ask streams claims with validated references, offers keyword matches during provider failures or budget exhaustion, and distinguishes incomplete guidance from service failures.
 
@@ -40,6 +40,18 @@ The interrupted integration had two concrete defects. The global `Referrer-Polic
 
 Verified in Chromium at 1440 × 900 and 390 × 844: landing → Try Clearance → Ask → live Sarvam answer → citation inspector → follow-up, with no console errors and no horizontal overflow. Keyboard focus and Enter open the demo. The demo account was denied another workspace and People (404), could not sign up or sign in with a wrong password, and a signed-in non-demo visitor received the active-session notice. Sign-out returned to the landing page. The seed script re-ran idempotently against the existing sample workspace.
 
+**Milestone 3 knowledge gaps**
+
+A member can report an unresolved question from Ask. The review dialog shows the exact question and the owner of a readable document, allows the question to be edited, and shares only that question and document. The Gaps workspace lists the member’s submissions and the owner’s assigned inbox. The owner starts review, revises and publishes through the existing editorial path, then verifies the saved question under the submitter’s current access.
+
+Verification reuses the existing retrieval, citation validation and AI budget. The owner sees the result only when every contributing passage is readable to them. Otherwise the gap moves to submitter review: the submitter sees the result under their own access and confirms resolution or returns it. A failed verification, a departed submitter or changed access leaves the gap unresolved. The verification result stores only validated claims and citations; the conversation token, raw provider traffic and degraded-search excerpts are not retained. Row-level security limits the result to the submitter and, when inspectable, the recipient. The read-only demo cannot submit gaps and does not show the Gaps navigation.
+
+**Milestone 3 verification**
+
+The fifth migration applied to the local pgvector database. All 17 unit tests and 14 database tests passed. The database suite covered the complete gap journey, restricted evidence behind submitter review, access changes, a departed submitter, provider failure, duplicate and invalid submissions, tenant isolation and direct runtime-role denial. All 8 Chromium checks passed at 1280 × 800 and 360 × 740, including the complete Ask → gap → owner revision → publication → verification → resolution journey at both widths. Formatting, lint, TypeScript and the production build passed.
+
+The local journey used the deterministic adapter. The employee submitted an unresolved sabbatical question, the owner published a revision, verified it and resolved the gap, and the employee saw the resolved result. The restricted path used the Finance fixture: the owner verified under Finance’s access, could not inspect the restricted evidence, and the Finance submitter confirmed the result. The demo account remained read-only.
+
 **Next**
 
-Milestone 3 adds knowledge-gap submission and verification. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.
+Milestone 3's gap workflow is complete locally. Workspace settings, ownership transfer and the remaining pilot-administration checks stay in the milestone. The public demo, measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.

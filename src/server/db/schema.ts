@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { GapVerificationResult } from "../../gap-contract";
 
 export const clearance = pgSchema("clearance");
 const date = (name: string) => timestamp(name, { withTimezone: true });
@@ -423,6 +424,149 @@ export const documentPassage = clearance
       check(
         "passage_embedding_dimensions",
         sql`(${t.embeddingModel} = 'local-sha256-v1' and public.vector_dims(${t.embedding}) = 32) or (${t.embeddingModel} = 'embeddinggemma-2-search-v1' and public.vector_dims(${t.embedding}) = 768)`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const gap = clearance
+  .table(
+    "gap",
+    {
+      workspaceId: uuid("workspace_id")
+        .notNull()
+        .references(() => workspace.id),
+      id: uuid().notNull().defaultRandom(),
+      submitterId: text("submitter_id")
+        .notNull()
+        .references(() => user.id, { onDelete: "cascade" }),
+      recipientId: text("recipient_id")
+        .notNull()
+        .references(() => user.id, { onDelete: "cascade" }),
+      documentId: uuid("document_id").notNull(),
+      documentTitle: text("document_title").notNull(),
+      question: text().notNull(),
+      status: text({
+        enum: ["submitted", "in_review", "awaiting_submitter", "resolved"],
+      })
+        .notNull()
+        .default("submitted"),
+      verificationState: text("verification_state", {
+        enum: ["completed", "failed"],
+      }),
+      verificationFailure: text("verification_failure", {
+        enum: ["insufficient", "unavailable", "budget", "changed"],
+      }),
+      ownerCanInspect: boolean("owner_can_inspect"),
+      verificationAt: date("verification_at"),
+      verificationBy: text("verification_by").references(() => user.id, {
+        onDelete: "set null",
+      }),
+      submitterDecision: text("submitter_decision", {
+        enum: ["confirmed", "rejected", "stale"],
+      }),
+      submitterDecidedAt: date("submitter_decided_at"),
+      createdAt: created(),
+      updatedAt: date("updated_at").notNull().defaultNow(),
+      resolvedAt: date("resolved_at"),
+      resolvedBy: text("resolved_by").references(() => user.id, {
+        onDelete: "set null",
+      }),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.id] }),
+      foreignKey({
+        columns: [t.workspaceId, t.documentId],
+        foreignColumns: [document.workspaceId, document.id],
+      }).onDelete("cascade"),
+      index("gap_submitter").on(t.workspaceId, t.submitterId, t.updatedAt),
+      index("gap_recipient").on(t.workspaceId, t.recipientId, t.updatedAt),
+      index("gap_status").on(t.workspaceId, t.status),
+      check("gap_question", sql`char_length(${t.question}) between 1 and 800`),
+      check(
+        "gap_document_title",
+        sql`char_length(${t.documentTitle}) between 1 and 160`,
+      ),
+      check(
+        "gap_status",
+        sql`${t.status} in ('submitted', 'in_review', 'awaiting_submitter', 'resolved')`,
+      ),
+      check(
+        "gap_verification_state",
+        sql`${t.verificationState} is null or ${t.verificationState} in ('completed', 'failed')`,
+      ),
+      check(
+        "gap_verification_failure",
+        sql`${t.verificationFailure} is null or ${t.verificationFailure} in ('insufficient', 'unavailable', 'budget', 'changed')`,
+      ),
+      check(
+        "gap_verification_failure_state",
+        sql`(${t.verificationState} = 'failed' and ${t.verificationFailure} is not null) or (${t.verificationState} is distinct from 'failed' and ${t.verificationFailure} is null)`,
+      ),
+      check(
+        "gap_submitter_decision",
+        sql`${t.submitterDecision} is null or ${t.submitterDecision} in ('confirmed', 'rejected', 'stale')`,
+      ),
+      check(
+        "gap_submitter_decided",
+        sql`(${t.submitterDecision} is null) = (${t.submitterDecidedAt} is null)`,
+      ),
+      check(
+        "gap_resolution",
+        sql`(${t.status} = 'resolved') = (${t.resolvedAt} is not null and ${t.resolvedBy} is not null)`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const gapVerification = clearance
+  .table(
+    "gap_verification",
+    {
+      workspaceId: uuid("workspace_id").notNull(),
+      gapId: uuid("gap_id").notNull(),
+      result: jsonb().$type<GapVerificationResult>().notNull(),
+      outcome: text({
+        enum: [
+          "answered",
+          "partial",
+          "insufficient",
+          "unavailable",
+          "budget",
+          "changed",
+        ],
+      }).notNull(),
+      ownerCanInspect: boolean("owner_can_inspect").notNull(),
+      verifiedBy: text("verified_by")
+        .notNull()
+        .references(() => user.id, { onDelete: "cascade" }),
+      submitterDecision: text("submitter_decision", {
+        enum: ["confirmed", "rejected", "stale"],
+      }),
+      decidedAt: date("decided_at"),
+      createdAt: created(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.gapId] }),
+      foreignKey({
+        columns: [t.workspaceId, t.gapId],
+        foreignColumns: [gap.workspaceId, gap.id],
+      }).onDelete("cascade"),
+      check(
+        "gap_verification_outcome",
+        sql`${t.outcome} in ('answered', 'partial', 'insufficient', 'unavailable', 'budget', 'changed')`,
+      ),
+      check(
+        "gap_verification_result",
+        sql`jsonb_typeof(${t.result}) = 'object' and octet_length(${t.result}::text) <= 200000`,
+      ),
+      check(
+        "gap_verification_decision",
+        sql`${t.submitterDecision} is null or ${t.submitterDecision} in ('confirmed', 'rejected', 'stale')`,
+      ),
+      check(
+        "gap_verification_decided",
+        sql`(${t.submitterDecision} is null) = (${t.decidedAt} is null)`,
       ),
     ],
   )

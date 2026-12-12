@@ -8,7 +8,13 @@ import {
   sourceKey,
 } from "../../ask-contract";
 import { sarvamKey } from "../env";
-import { asActor, currentRole, WorkspaceError } from "../identity/workspaces";
+import {
+  asActor,
+  asActorContext,
+  currentRole,
+  WorkspaceError,
+  type Transaction,
+} from "../identity/workspaces";
 import { openConversation, sealConversation } from "./conversation";
 import { localGeneration } from "./local-ai";
 import { readSources, retrieve } from "./retrieval";
@@ -59,27 +65,21 @@ const onlyRef = ({ document, version, paragraph }: SourceRef): SourceRef => ({
   paragraph,
 });
 
-export async function ask(
-  headers: Headers,
+type ActorScope = <T>(
+  run: (tx: Transaction, actorId: string) => Promise<T>,
+) => Promise<T>;
+
+async function answerCore(
   workspace: string,
+  actor: string,
+  scope: ActorScope,
   input: { question: string; conversation?: string },
   signal: AbortSignal,
   emit: (event: AskEvent) => void,
 ): Promise<AskResult> {
   const { question } = input;
-  const actor = await asActor(headers, workspace, async (tx, actorId) => {
-    await currentRole(tx);
-    return actorId;
-  });
-  const scope = workspace + "/" + actor;
-  const inWorkspace = <T>(operation: Parameters<typeof asActor<T>>[2]) =>
-    asActor(headers, workspace, async (tx, currentActor) => {
-      if (actor !== currentActor) throw new WorkspaceError("unavailable");
-      await currentRole(tx);
-      return operation(tx, currentActor);
-    });
-  const history = openConversation(scope, input.conversation);
-  const prior = await inWorkspace(async (tx) => {
+  const history = openConversation(workspace + "/" + actor, input.conversation);
+  const prior = await scope(async (tx) => {
     const readable = await readSources(
       tx,
       workspace,
@@ -104,7 +104,7 @@ export async function ask(
     topics,
   }));
   const conversation = (matches: SourceRef[] = []) =>
-    sealConversation(scope, [
+    sealConversation(workspace + "/" + actor, [
       ...prior.map(({ turn }) => turn),
       { question, sources: matches.map(onlyRef) },
     ]);
@@ -112,7 +112,7 @@ export async function ask(
     refs: SourceRef[],
     operation?: "context" | "embed" | "answer",
   ) =>
-    inWorkspace(async (tx) => {
+    scope(async (tx) => {
       signal.throwIfAborted();
       const current = await readSources(tx, workspace, refs);
       if (refs.some((ref) => !current.has(sourceKey(ref))))
@@ -127,7 +127,7 @@ export async function ask(
   const search = (
     query: string,
     vector?: { model: string; values: number[] },
-  ) => inWorkspace((tx) => retrieve(tx, workspace, query, vector));
+  ) => scope((tx) => retrieve(tx, workspace, query, vector));
   const fallback = async (
     kind: "unavailable" | "budget" | "changed",
     query: string,
@@ -298,6 +298,44 @@ export async function ask(
       throw fallbackError;
     }
   }
+}
+
+export async function ask(
+  headers: Headers,
+  workspace: string,
+  input: { question: string; conversation?: string },
+  signal: AbortSignal,
+  emit: (event: AskEvent) => void,
+): Promise<AskResult> {
+  const actor = await asActor(headers, workspace, async (tx, actorId) => {
+    await currentRole(tx);
+    return actorId;
+  });
+  const scope: ActorScope = (run) =>
+    asActor(headers, workspace, async (tx, currentActor) => {
+      if (actor !== currentActor) throw new WorkspaceError("unavailable");
+      await currentRole(tx);
+      return run(tx, currentActor);
+    });
+  return answerCore(workspace, actor, scope, input, signal, emit);
+}
+
+// Runs the saved gap question under the submitter's current readership. The
+// caller must resolve the session actor and confirm that actor is the gap's
+// responsible owner before invoking this function.
+export async function answerAsActor(
+  workspace: string,
+  actor: string,
+  question: string,
+  signal: AbortSignal,
+  emit: (event: AskEvent) => void,
+): Promise<AskResult> {
+  const scope: ActorScope = (run) =>
+    asActorContext(workspace, actor, async (tx, currentActor) => {
+      await currentRole(tx);
+      return run(tx, currentActor);
+    });
+  return answerCore(workspace, actor, scope, { question }, signal, emit);
 }
 
 export async function inspectSource(

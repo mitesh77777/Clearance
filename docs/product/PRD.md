@@ -122,3 +122,13 @@ The initial release is a production-grade portfolio project for one developer wi
 ### Local demo entry — 11 December 2026
 
 The landing page offers one-click access when the operator enables the loopback demo. It signs in a disposable, read-only member of Juniper Studio. The account uses the existing authentication throttle, AI budget, readership checks, citation lookup and temporary follow-up state. It cannot enter another workspace or accept an invitation. The public site identifies the interactive demo as unavailable until its separate synthetic deployment and abuse controls are ready.
+
+### Milestone 3 gap workflow — 12 December 2026
+
+- A member reports a gap only after reviewing the exact question and the visible recipient. The recipient is the owner of a readable document. Only the reviewed question and selected document are shared; the conversation and other questions are not.
+- The gap workflow is available to non-demo workspace members. The read-only local demo cannot submit gaps and does not show the Gaps navigation.
+- The owner starts review, revises and publishes through the existing editorial path, then verifies the saved question under the submitter’s current access. Verification uses the existing retrieval, citation validation and workspace AI budget.
+- The owner sees the verification result only when every contributing passage is readable to them. Otherwise the gap moves to submitter review: the submitter sees the result under their own access and confirms resolution or returns it. The owner sees a neutral state without inaccessible evidence.
+- A failed verification (insufficient evidence, provider failure, budget exhaustion or changed access) leaves the gap unresolved. A departed submitter leaves the gap unresolved. Access is rechecked when the result is reviewed and when resolution is confirmed.
+- The verification result stores only validated claims and citations. It does not retain the conversation token, raw provider traffic or degraded-search excerpts. Row-level security limits the result to the submitter and, when inspectable, the recipient.
+- A submitter may have at most 20 open gaps. Repeating the same open question for the same document returns the existing gap. Gap events are not added to the administrative audit; document revision and publication remain audited by the existing editorial path.

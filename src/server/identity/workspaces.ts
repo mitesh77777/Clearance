@@ -70,6 +70,24 @@ export async function asActor<T>(
   }, options);
 }
 
+// Server-only context switch for an already-authorized operation, such as
+// verifying a saved gap under the submitter's current readership. Callers must
+// resolve the session actor and check the operation's authority first.
+export async function asActorContext<T>(
+  workspaceId: string,
+  actorId: string,
+  run: (tx: Transaction, actorId: string) => Promise<T>,
+  options?: Parameters<ReturnType<typeof db>["transaction"]>[1],
+) {
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`
+      select set_config('clearance.actor', ${actorId}, true),
+        set_config('clearance.workspace', ${workspaceId}, true)
+    `);
+    return run(tx, actorId);
+  }, options);
+}
+
 export async function workspaceChoices(headers: Headers) {
   return asActor(headers, null, async (tx, _actor, isDemo) => {
     const workspaces = await tx.execute<{
@@ -125,18 +143,22 @@ export async function getWorkspace(
 ) {
   if (!id.safeParse(workspaceId).success)
     throw new WorkspaceError("unavailable");
-  return asActor(headers, input(id, workspaceId), async (tx, actorId) => {
-    const actorRole = await currentRole(tx);
-    if (admin && actorRole === "member")
-      throw new WorkspaceError("unavailable");
-    const [current] = await tx.select().from(workspace);
-    if (!current) throw new WorkspaceError("unavailable");
-    const teams = await tx
-      .select({ id: team.id, name: team.name })
-      .from(team)
-      .orderBy(team.name);
-    return { ...current, actorId, role: actorRole, teams };
-  });
+  return asActor(
+    headers,
+    input(id, workspaceId),
+    async (tx, actorId, isDemo) => {
+      const actorRole = await currentRole(tx);
+      if (admin && actorRole === "member")
+        throw new WorkspaceError("unavailable");
+      const [current] = await tx.select().from(workspace);
+      if (!current) throw new WorkspaceError("unavailable");
+      const teams = await tx
+        .select({ id: team.id, name: team.name })
+        .from(team)
+        .orderBy(team.name);
+      return { ...current, actorId, role: actorRole, teams, isDemo };
+    },
+  );
 }
 
 export async function getPeople(headers: Headers, workspaceId: unknown) {

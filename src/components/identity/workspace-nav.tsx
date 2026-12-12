@@ -9,11 +9,13 @@ export function WorkspaceNavigation({
   href,
   admin,
   documents,
+  gaps,
   onNavigate,
 }: {
   href: string;
   admin: boolean;
   documents: boolean;
+  gaps: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -43,6 +45,7 @@ export function WorkspaceNavigation({
         {navLink(href + "/ask", "Ask", "chat")}
         {navLink(href + "/library", "Library", "layers")}
         {documents && navLink(href + "/documents", "Documents", "file")}
+        {gaps && navLink(href + "/gaps", "Gaps", "checklist")}
         {navLink(href, "Overview", "building")}
       </div>
       {admin && (
