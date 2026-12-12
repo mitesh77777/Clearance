@@ -152,7 +152,9 @@ redeploy the previous commit from `v2`.
   has no open socket that would keep it awake.
 - Railway sleeps the container after 5–10 minutes without outbound traffic and
   wakes it on the next request. Neon suspends its compute on the same idle
-  pattern.
+  pattern. A cold start from a fully idle state took about 11 seconds for the
+  demo entry and about 37 seconds for the first live answer; later requests are
+  fast.
 - The demo ledger bounds provider spend in PostgreSQL before any Sarvam call:
   360 workspace credits and 900 global credits per day, a 40-credit visitor
   daily limit, a 60-credit ten-minute visitor window, 30 requests per ten
