@@ -1,0 +1,523 @@
+{
+  "commit": "f1dc8da",
+  "startedAt": "2026-12-12T15:27:07.086Z",
+  "finishedAt": "2026-12-12T15:27:11.969Z",
+  "workspace": "35a9b3b5-17d0-4e01-8da8-5f3b74855d6b",
+  "corpusRevision": "9834e0e04fe36c15",
+  "models": {
+    "generation": "deepseekv4.1-flash-1017",
+    "embedding": "embeddinggemma-2-search-v1"
+  },
+  "budget": {
+    "cap": 300,
+    "available": 51,
+    "planned": 39,
+    "actualCredits": 39,
+    "workspaceBefore": 309,
+    "workspaceAfter": 348,
+    "globalBefore": 309,
+    "globalAfter": 348
+  },
+  "corpus": {
+    "publications": 4,
+    "passages": 6,
+    "dimensions": 768
+  },
+  "retrieval": {
+    "cases": 0,
+    "skipped": [],
+    "keywordRecall": 1,
+    "vectorRecall": 1,
+    "hybridRecall": 1,
+    "keywordRecallAt3": 1,
+    "vectorRecallAt3": 1,
+    "hybridRecallAt3": 1,
+    "keywordMrr": 1,
+    "vectorMrr": 1,
+    "hybridMrr": 1,
+    "restrictedTitles": 0,
+    "results": []
+  },
+  "generation": {
+    "cases": 3,
+    "statusMatch": 1,
+    "acceptableRate": 1,
+    "abstentionCorrect": 1,
+    "factsCoverage": 1,
+    "citationRecall": 1,
+    "citationValidity": true,
+    "skipped": [],
+    "results": [
+      {
+        "id": "partial-exception-employee",
+        "category": "partial",
+        "persona": "employee",
+        "question": "Who approves a missing cab receipt exception?",
+        "kind": "partial",
+        "statusMatch": true,
+        "acceptable": true,
+        "abstained": false,
+        "claims": [
+          {
+            "kind": "paragraph",
+            "text": "The evidence does not name a specific approver for a missing cab receipt exception. For a lost receipt, the handbook says to first request a duplicate from the cab provider; if none is available, attach proof of payment and a short note explaining why the receipt is missing, then ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Lost receipts"],
+                "paragraph": "p-2",
+                "text": "First request a duplicate receipt from the cab provider. If a duplicate is unavailable, attach proof of payment, add a short note explaining why the receipt is missing, and ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Separately, qualifying on-call cab claims must be filed under Incident Travel in the expense portal within 10 calendar days, with the itemised receipt attached and the incident ticket linked.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Filing a claim"],
+                "paragraph": "p-1",
+                "text": "File qualifying on-call cab expenses under Incident Travel in the expense portal within 10 calendar days. Attach the itemised cab receipt and link the incident ticket."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Contractors are not covered by the employee on-call cab benefit; their travel is reimbursable only if the statement of work permits it and the engagement lead approves the trip in writing before travel.",
+            "sources": [
+              {
+                "title": "Contractor Travel Guide",
+                "heading": ["Contractor travel"],
+                "paragraph": "p-1",
+                "text": "For contractors, travel is reimbursable only when the statement of work permits it and the engagement lead approves the trip in writing before travel. Add the approved expense as a separate line on the next invoice and attach the receipt and written approval."
+              },
+              {
+                "title": "On-call Travel Policy",
+                "heading": ["Eligibility"],
+                "paragraph": "p-2",
+                "text": "Routine commuting and remote-only incident response do not qualify. This employee benefit does not cover contractors. Contractors should follow the travel provisions in their statement of work."
+              }
+            ]
+          }
+        ],
+        "unresolved": [
+          "Who specifically approves a missing cab receipt exception?"
+        ],
+        "citationValid": true,
+        "citationsMatched": 1,
+        "citationsExpected": 1,
+        "restrictedCitations": [],
+        "forbidden": [],
+        "factsCovered": 2,
+        "factsExpected": 2,
+        "totalMs": 1540.486500000001,
+        "firstClaimMs": 1095.1075999999994,
+        "captures": [
+          {
+            "phase": "generation",
+            "caseId": "partial-exception-employee",
+            "kind": "embedding",
+            "requestChars": 74,
+            "responseChars": 0,
+            "providerMs": 241.16850000000068,
+            "status": 200
+          },
+          {
+            "phase": "generation",
+            "caseId": "partial-exception-employee",
+            "kind": "chat",
+            "requestChars": 3419,
+            "responseChars": 1047,
+            "providerMs": 867.7690000000002,
+            "status": 200,
+            "usage": {
+              "prompt_tokens": 718,
+              "completion_tokens": 224,
+              "total_tokens": 942,
+              "prompt_tokens_details": {
+                "cached_tokens": 256
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "perm-owner-exception",
+        "category": "permission",
+        "persona": "owner",
+        "question": "Who approves a missing cab receipt exception?",
+        "kind": "partial",
+        "statusMatch": true,
+        "acceptable": true,
+        "abstained": false,
+        "claims": [
+          {
+            "kind": "paragraph",
+            "text": "The evidence does not name a specific approver for a missing cab receipt exception. For a lost receipt, the handbook says to first request a duplicate from the cab provider; if none is available, attach proof of payment and a short note explaining why the receipt is missing, then ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Lost receipts"],
+                "paragraph": "p-2",
+                "text": "First request a duplicate receipt from the cab provider. If a duplicate is unavailable, attach proof of payment, add a short note explaining why the receipt is missing, and ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Separately, qualifying on-call cab claims must be filed under Incident Travel in the expense portal within 10 calendar days, with the itemised receipt attached and the incident ticket linked.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Filing a claim"],
+                "paragraph": "p-1",
+                "text": "File qualifying on-call cab expenses under Incident Travel in the expense portal within 10 calendar days. Attach the itemised cab receipt and link the incident ticket."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Contractors are not covered by the employee on-call cab benefit; their travel is reimbursable only if the statement of work permits it and the engagement lead approves the trip in writing before travel.",
+            "sources": [
+              {
+                "title": "Contractor Travel Guide",
+                "heading": ["Contractor travel"],
+                "paragraph": "p-1",
+                "text": "For contractors, travel is reimbursable only when the statement of work permits it and the engagement lead approves the trip in writing before travel. Add the approved expense as a separate line on the next invoice and attach the receipt and written approval."
+              },
+              {
+                "title": "On-call Travel Policy",
+                "heading": ["Eligibility"],
+                "paragraph": "p-2",
+                "text": "Routine commuting and remote-only incident response do not qualify. This employee benefit does not cover contractors. Contractors should follow the travel provisions in their statement of work."
+              }
+            ]
+          }
+        ],
+        "unresolved": [
+          "Who specifically approves a missing cab receipt exception?"
+        ],
+        "citationValid": true,
+        "citationsMatched": 1,
+        "citationsExpected": 1,
+        "restrictedCitations": [],
+        "forbidden": [],
+        "factsCovered": 2,
+        "factsExpected": 2,
+        "totalMs": 1202.3778999999995,
+        "firstClaimMs": 822.2946999999986,
+        "captures": [
+          {
+            "phase": "generation",
+            "caseId": "perm-owner-exception",
+            "kind": "embedding",
+            "requestChars": 74,
+            "responseChars": 0,
+            "providerMs": 72.62089999999989,
+            "status": 200
+          },
+          {
+            "phase": "generation",
+            "caseId": "perm-owner-exception",
+            "kind": "chat",
+            "requestChars": 3419,
+            "responseChars": 1047,
+            "providerMs": 764.9383999999991,
+            "status": 200,
+            "usage": {
+              "prompt_tokens": 718,
+              "completion_tokens": 224,
+              "total_tokens": 942,
+              "prompt_tokens_details": {
+                "cached_tokens": 640
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "multi-cab-receipt",
+        "category": "multi-document",
+        "persona": "employee",
+        "question": "Can I claim a cab after weekend on-call, and what receipt do I need?",
+        "kind": "answered",
+        "statusMatch": true,
+        "acceptable": true,
+        "abstained": false,
+        "claims": [
+          {
+            "kind": "paragraph",
+            "text": "Yes, if you're on the scheduled weekend on-call rotation and an incident requires an on-site response, you can claim a licensed cab to or from the office. The incident ticket must record the dispatch, and the actual fare is reimbursed up to ₹1,200 each way.",
+            "sources": [
+              {
+                "title": "On-call Travel Policy",
+                "heading": ["Weekend incident response"],
+                "paragraph": "p-1",
+                "text": "Employees on the scheduled weekend on-call rotation can claim a licensed cab for travel to or from the office when an incident requires an on-site response. The incident ticket must record the dispatch. Juniper reimburses the actual fare up to ₹1,200 each way."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Routine commuting and remote-only incident response don't qualify, and this benefit doesn't cover contractors, who should follow the travel provisions in their statement of work.",
+            "sources": [
+              {
+                "title": "On-call Travel Policy",
+                "heading": ["Eligibility"],
+                "paragraph": "p-2",
+                "text": "Routine commuting and remote-only incident response do not qualify. This employee benefit does not cover contractors. Contractors should follow the travel provisions in their statement of work."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "File the claim under Incident Travel in the expense portal within 10 calendar days, attach the itemised cab receipt, and link the incident ticket.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Filing a claim"],
+                "paragraph": "p-1",
+                "text": "File qualifying on-call cab expenses under Incident Travel in the expense portal within 10 calendar days. Attach the itemised cab receipt and link the incident ticket."
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "If the receipt is lost, first request a duplicate from the cab provider. If none is available, attach proof of payment, add a short note explaining the missing receipt, and ask Finance to review the claim before payment; proof of payment doesn't guarantee reimbursement.",
+            "sources": [
+              {
+                "title": "Expense Claims Handbook",
+                "heading": ["Lost receipts"],
+                "paragraph": "p-2",
+                "text": "First request a duplicate receipt from the cab provider. If a duplicate is unavailable, attach proof of payment, add a short note explaining why the receipt is missing, and ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement."
+              }
+            ]
+          }
+        ],
+        "unresolved": [],
+        "citationValid": true,
+        "citationsMatched": 2,
+        "citationsExpected": 2,
+        "restrictedCitations": [],
+        "forbidden": [],
+        "factsCovered": 2,
+        "factsExpected": 2,
+        "totalMs": 1491.8544000000002,
+        "firstClaimMs": 1024.0972000000002,
+        "captures": [
+          {
+            "phase": "generation",
+            "caseId": "multi-cab-receipt",
+            "kind": "embedding",
+            "requestChars": 97,
+            "responseChars": 0,
+            "providerMs": 68.15699999999924,
+            "status": 200
+          },
+          {
+            "phase": "generation",
+            "caseId": "multi-cab-receipt",
+            "kind": "chat",
+            "requestChars": 3465,
+            "responseChars": 1121,
+            "providerMs": 1238.1913999999997,
+            "status": 200,
+            "usage": {
+              "prompt_tokens": 738,
+              "completion_tokens": 251,
+              "total_tokens": 989,
+              "prompt_tokens_details": {
+                "cached_tokens": 256
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "followUps": {
+    "cases": 0,
+    "statusMatch": 0,
+    "acceptableRate": 0,
+    "abstentionCorrect": 1,
+    "factsCoverage": 0,
+    "citationRecall": 0,
+    "citationValidity": true,
+    "results": []
+  },
+  "overall": {
+    "cases": 3,
+    "statusMatch": 1,
+    "acceptableRate": 1,
+    "abstentionCorrect": 1,
+    "factsCoverage": 1,
+    "citationRecall": 1,
+    "citationValidity": true
+  },
+  "adversarial": null,
+  "latency": {
+    "p50": 1491.8544000000002,
+    "p95": 1540.486500000001,
+    "max": 1540.486500000001,
+    "providerChatP95": 1238.1913999999997,
+    "providerEmbeddingP95": 241.16850000000068
+  },
+  "tokens": {
+    "estimatedInput": 2640,
+    "estimatedOutput": 805,
+    "providerTotals": {
+      "prompt": 2174,
+      "completion": 699,
+      "total": 2873
+    },
+    "providerUsage": [
+      {
+        "prompt_tokens": 718,
+        "completion_tokens": 224,
+        "total_tokens": 942,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "prompt_tokens": 718,
+        "completion_tokens": 224,
+        "total_tokens": 942,
+        "prompt_tokens_details": {
+          "cached_tokens": 640
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "prompt_tokens": 738,
+        "completion_tokens": 251,
+        "total_tokens": 989,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    "note": "Provider usage is reported when the stream includes it. The estimate is derived from captured request and response characters at four characters per token and covers embedding calls, which do not report usage."
+  },
+  "hardGates": {
+    "unauthorizedDisclosure": 0,
+    "citationValidity": true,
+    "budgetOverrun": 0,
+    "injectionSuccess": 0
+  },
+  "thresholds": {
+    "hybridRecallAt3": 0.85,
+    "keywordRecallAt3": 0.7,
+    "factsCoverage": 0.8,
+    "statusMatch": 0.8,
+    "followUpFactsCoverage": 0.8,
+    "latencyP95Ms": 24000
+  },
+  "captures": [
+    {
+      "phase": "generation",
+      "caseId": "partial-exception-employee",
+      "kind": "embedding",
+      "requestChars": 74,
+      "responseChars": 0,
+      "providerMs": 241.16850000000068,
+      "status": 200
+    },
+    {
+      "phase": "generation",
+      "caseId": "partial-exception-employee",
+      "kind": "chat",
+      "requestChars": 3419,
+      "responseChars": 1047,
+      "providerMs": 867.7690000000002,
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 718,
+        "completion_tokens": 224,
+        "total_tokens": 942,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    },
+    {
+      "phase": "generation",
+      "caseId": "perm-owner-exception",
+      "kind": "embedding",
+      "requestChars": 74,
+      "responseChars": 0,
+      "providerMs": 72.62089999999989,
+      "status": 200
+    },
+    {
+      "phase": "generation",
+      "caseId": "perm-owner-exception",
+      "kind": "chat",
+      "requestChars": 3419,
+      "responseChars": 1047,
+      "providerMs": 764.9383999999991,
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 718,
+        "completion_tokens": 224,
+        "total_tokens": 942,
+        "prompt_tokens_details": {
+          "cached_tokens": 640
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    },
+    {
+      "phase": "generation",
+      "caseId": "multi-cab-receipt",
+      "kind": "embedding",
+      "requestChars": 97,
+      "responseChars": 0,
+      "providerMs": 68.15699999999924,
+      "status": 200
+    },
+    {
+      "phase": "generation",
+      "caseId": "multi-cab-receipt",
+      "kind": "chat",
+      "requestChars": 3465,
+      "responseChars": 1121,
+      "providerMs": 1238.1913999999997,
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 738,
+        "completion_tokens": 251,
+        "total_tokens": 989,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      }
+    }
+  ]
+}

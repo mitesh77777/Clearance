@@ -15,9 +15,10 @@ import {
   publicDemoVisitorEmail,
 } from "../src/server/identity/local-demo";
 import { appOrigin } from "../src/server/identity/mail";
+import { fictionalDocuments, financeTeamId } from "../evaluation/corpus";
 
 const workspace = localDemoWorkspace;
-const finance = "fffc9bbd-1c43-4254-8b27-69a636ed774d";
+const finance = financeTeamId;
 const name = "Juniper Studio";
 const personas = [
   { name: "Morgan Lee", email: "owner@juniper.clearance.test", role: "owner" },
@@ -33,44 +34,7 @@ const personas = [
   },
 ] as const;
 
-const documents = [
-  {
-    title: "On-call Travel Policy",
-    source: [
-      "## Weekend incident response",
-      "Employees on the scheduled weekend on-call rotation can claim a licensed cab for travel to or from the office when an incident requires an on-site response. The incident ticket must record the dispatch. Juniper reimburses the actual fare up to ₹1,200 each way.",
-      "## Eligibility",
-      "Routine commuting and remote-only incident response do not qualify. This employee benefit does not cover contractors. Contractors should follow the travel provisions in their statement of work.",
-    ].join("\n\n"),
-    restricted: false,
-  },
-  {
-    title: "Expense Claims Handbook",
-    source: [
-      "## Filing a claim",
-      "File qualifying on-call cab expenses under Incident Travel in the expense portal within 10 calendar days. Attach the itemised cab receipt and link the incident ticket.",
-      "## Lost receipts",
-      "First request a duplicate receipt from the cab provider. If a duplicate is unavailable, attach proof of payment, add a short note explaining why the receipt is missing, and ask Finance to review the claim before it is paid. Proof of payment does not guarantee reimbursement.",
-    ].join("\n\n"),
-    restricted: false,
-  },
-  {
-    title: "Contractor Travel Guide",
-    source: [
-      "## Contractor travel",
-      "For contractors, travel is reimbursable only when the statement of work permits it and the engagement lead approves the trip in writing before travel. Add the approved expense as a separate line on the next invoice and attach the receipt and written approval.",
-    ].join("\n\n"),
-    restricted: false,
-  },
-  {
-    title: "Finance Exception Desk Guide",
-    source: [
-      "## Missing weekend cab receipts",
-      "Finance may approve one missing-receipt exception per employee per quarter after matching the proof of payment to the incident ticket and obtaining a Finance lead's sign-off. Record the exception in the internal control ledger as CAB-17.",
-    ].join("\n\n"),
-    restricted: true,
-  },
-];
+const documents = fictionalDocuments;
 
 async function seed() {
   // Resolve the demo mode before the seed process switches to the migration

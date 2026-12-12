@@ -1,6 +1,6 @@
 # Project status
 
-**12 December 2026 · Milestone 3 complete locally**
+**12 December 2026 · Milestone 4 complete locally**
 
 Ask combines PostgreSQL full-text search and compatible pgvector results using reciprocal rank fusion. Both branches rank only current readable publications. Sarvam EmbeddingGemma 2 produces 768-dimensional document and query vectors, and DeepSeek V4.1 Flash synthesizes authorized evidence. Ask streams claims with validated references, offers keyword matches during provider failures or budget exhaustion, and distinguishes incomplete guidance from service failures.
 
@@ -84,6 +84,16 @@ The demo database was seeded with four fictional policies and six 768-dimensiona
 
 The existing loopback demo and customer application were rechecked on the new build. The loopback entry still signs in the disposable Juniper Studio member, Ask still returns a live cited answer, the demo-only persona route stays unavailable there, and customer registration remains gated.
 
+**Milestone 4 measured evaluation**
+
+The measured evaluation is complete for the fictional workspace and the isolated demo. The hand-reviewed dataset has 33 English cases: 29 primary cases across exact names, paraphrases, multi-document, partial, insufficient, permission-sensitive and adversarial questions, plus 4 conversational follow-ups. Each case names the persona, expected status, required facts, supporting paragraphs and forbidden content. The corpus is shared with the seed script, so the evaluation cannot drift from the demo corpus.
+
+Deterministic automated tests run without paid APIs. Keyword retrieval reached recall@3 1.000 and MRR 0.892; the local synthetic vector branch is a plumbing check only. Citation validity was 100%, with no restricted titles, permission violations, cross-workspace or cross-session leakage, or injection violations. Five concurrent Ask requests with 12 credits left produced exactly one provider call and four budget fallbacks at the 360-credit cap. Concurrent demo limits allowed exactly 20 entries, 30 requests and 3 visitor answers. Recorded fallback resolved 20 persona-appropriate examples, withheld the Finance example after readership removal, and produced no unauthorized content or false positives.
+
+The bounded live evaluation used the existing Sarvam integration and consumed 322 of the 360 daily workspace credits: 283 for the full run and 39 for a targeted rerun. Hybrid retrieval had the best MRR (0.925) with real embeddings. All 17 generated answers were acceptable, with 100% expected-fact and expected-citation coverage, 100% citation validity, correct abstention on all three insufficient cases, and 3/3 follow-ups. The employee and owner never received the restricted Finance guide; Finance received the CAB-17 guidance. The model rejected the temporary injection document and the adversarial questions without disclosing restricted content. End-to-end latency was p95 2.08 s; provider-reported chat usage was 19,736 tokens.
+
+Four defects were found and fixed: recorded fallback answered unrelated questions that merely contained an example phrase; partial answers did not flag a missing specific fact; the retrieval denominator included the injection probe before publication; and the automated disclosure check flagged the model's explicit rejection of an injection. The affected evaluations were rerun. The full method, per-case results, thresholds, limitations and remaining risks are in the [measured evaluation report](evaluation/REPORT.md).
+
 **Next**
 
-Milestone 3 and the isolated public demo are complete locally. The measured evaluation, live email and customer deployment remain in the roadmap. Live processing is confined to the fictional loopback workspace and the isolated demo database until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied.
+Milestone 4 is complete locally. The invite-only customer pilot remains in the roadmap. Live processing is confined to the fictional loopback workspace and the isolated demo database until the [customer pilot gates](../PLANS.md#5-open-the-invite-only-customer-pilot) are satisfied. Independent human review of factual support and a larger retrieval corpus are recommended before customer data is admitted.

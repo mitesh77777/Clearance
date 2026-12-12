@@ -23,13 +23,22 @@ type Candidate = {
   body: string;
 };
 
+export type RetrievalMode = "keyword" | "vector" | "hybrid";
+
 export async function retrieve(
   tx: Transaction,
   workspace: string,
   query: string,
   vector?: { model: string; values: number[] },
+  mode: RetrievalMode = "hybrid",
 ) {
-  const compatible = vector
+  // The measured evaluation compares the two retrieval branches and their
+  // fusion on the same corpus and cutoff. Production always uses the default
+  // hybrid mode; the branch modes exist so the comparison cannot drift from
+  // the query that actually serves Ask.
+  const useVector = mode !== "keyword" && !!vector;
+  const useKeyword = mode !== "vector";
+  const compatible = useVector
     ? sql`
     vector_eligible as materialized (
       select s.document_id, s.version_id, s.ordinal, s.embedding
@@ -39,7 +48,7 @@ export async function retrieve(
     ),
   `
     : sql.empty();
-  const vectorBranch = vector
+  const vectorBranch = useVector
     ? sql`
     select document_id, version_id, ordinal,
       row_number() over (order by distance, document_id, ordinal) as rank
@@ -49,6 +58,18 @@ export async function retrieve(
     ) ranked order by rank limit 18
   `
     : sql`select * from keyword where false`;
+  const keywordRanks = sql`
+    select document_id, version_id, ordinal, 1.0 / (60 + rank) score from keyword
+  `;
+  const semanticRanks = sql`
+    select document_id, version_id, ordinal, 1.0 / (60 + rank) score from semantic
+  `;
+  const ranks =
+    useKeyword && useVector
+      ? sql`${keywordRanks} union all ${semanticRanks}`
+      : useKeyword
+        ? keywordRanks
+        : semanticRanks;
   const rows = await tx.execute<Candidate>(sql`
     with terms as (
       select coalesce(string_agg(quote_literal(lexeme), ' | '), '')::tsquery as query
@@ -68,9 +89,7 @@ export async function retrieve(
       ) ranked order by rank limit 18
     ), ${compatible} semantic as (${vectorBranch}),
     ranks as (
-      select document_id, version_id, ordinal, 1.0 / (60 + rank) score from keyword
-      union all
-      select document_id, version_id, ordinal, 1.0 / (60 + rank) score from semantic
+      ${ranks}
     ), fused as (
       select document_id, version_id, ordinal, sum(score) as score
       from ranks group by document_id, version_id, ordinal

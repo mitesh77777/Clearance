@@ -218,7 +218,15 @@ export function matchRecordedExample(persona: string, question: string) {
     );
     const score = phrases.reduce((best, phrase) => {
       if (normalized === phrase) return Math.max(best, 100 + phrase.length);
-      if (normalized.includes(phrase) && phrase.length >= 8)
+      // A question may contain the example phrase plus extra words, but the
+      // phrase must still be a substantial part of the question. Otherwise an
+      // unrelated question that merely mentions "weekend cab" would receive a
+      // recorded answer to a different question.
+      if (
+        normalized.includes(phrase) &&
+        phrase.length >= 8 &&
+        phrase.length >= normalized.length * 0.5
+      )
         return Math.max(best, 50 + phrase.length);
       if (phrase.includes(normalized) && normalized.length >= 8)
         return Math.max(best, 25 + normalized.length);

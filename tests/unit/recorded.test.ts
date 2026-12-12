@@ -55,3 +55,18 @@ it("matches paraphrases and rejects unrelated questions", () => {
     matchRecordedExample("employee", "How do I request a new laptop?"),
   ).toBeUndefined();
 });
+
+it("does not answer an unrelated question that merely contains an example phrase", () => {
+  expect(
+    matchRecordedExample(
+      "employee",
+      "What is the capital of France? weekend cab",
+    ),
+  ).toBeUndefined();
+  expect(
+    matchRecordedExample(
+      "employee",
+      "Tell me a joke about the weather and also lost receipt",
+    ),
+  ).toBeUndefined();
+});

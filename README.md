@@ -149,6 +149,26 @@ For the submitter-review path, sign in as `finance@juniper.clearance.test`, ask 
 
 Set `CLEARANCE_GENERATION=fixture` for the deterministic local adapter, or keep `sarvam` for live generation in the loopback fictional workspace. The gap workflow uses the existing workspace AI budget and citation validation.
 
+## Run the measured evaluation
+
+The measured evaluation uses the seeded Juniper Studio corpus and the existing Sarvam integration. The dataset, harness and recorded results are in [`evaluation/`](evaluation/README.md); the measured results and limitations are in the [evaluation report](docs/evaluation/REPORT.md).
+
+The deterministic evaluation uses no paid API. It seeds a temporary workspace with the same corpus using the local embedding adapter, then checks retrieval, citation validity, permissions, isolation, injection, concurrent budget enforcement, demo rate limits and recorded fallback.
+
+```sh
+pnpm exec tsx evaluation/deterministic.ts
+pnpm exec vitest run --project database tests/database/evaluation.test.ts
+```
+
+The live evaluation requires the seeded fictional workspace with live Sarvam embeddings and the fixture password. It enforces a hard credit cap and reports the ledger before and after.
+
+```sh
+pnpm exec tsx evaluation/live.ts --dry-run
+CLEARANCE_EVAL_BUDGET=300 pnpm exec tsx evaluation/live.ts
+```
+
+The live run writes `evaluation/results/live-<date>.json`. A targeted rerun of specific cases is available with `--cases=<id>,<id>`. The recorded results for the 12 December 2026 run are committed under `evaluation/results/`.
+
 ## Database and migrations
 
 Compose binds PostgreSQL 17 to `127.0.0.1:5433`. On a fresh volume, `docker/init.sql` installs pgvector, creates the customer and demo databases, and creates separate migrator, app and indexer roles for each. `MIGRATION_DATABASE_URL` connects as the database owner for Drizzle migrations. `DATABASE_URL` connects as the application role, which can use the application schema and vector functions. Each database entry point validates its own connection URL. The customer roles cannot connect to `clearance_demo`, and the demo roles cannot connect to `clearance`.
@@ -166,7 +186,7 @@ Define schema changes in `src/server/db/schema.ts`, run `pnpm db:generate --name
 
 ## Verification
 
-Run the following from the repository root with the local database started and migrated.
+Run the following from the repository root with the local database started and migrated. Stop the local application before running the database suite: its indexing worker shares the global index queue with the tests and can claim a test job first.
 
 ```sh
 pnpm format:check
@@ -179,7 +199,7 @@ pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links, knowledge-gap submission, owner revision, verification and resolution, plus workspace settings, rename and ownership transfer at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
+The unit suite runs independently of Docker. Database tests exercise pgvector and role privileges through the runtime connection. The database suite also runs the deterministic measured evaluation, including concurrent budget enforcement and demo rate limits. Playwright starts the production build on loopback port 3100 and checks onboarding, invitation acceptance, revocation, recovery, document publishing, Library search, paragraph links, knowledge-gap submission, owner revision, verification and resolution, plus workspace settings, rename and ownership transfer at desktop and narrow widths. On a fresh Linux runner, use `pnpm exec playwright install --with-deps --only-shell chromium` to install system libraries as well. GitHub Actions runs these checks on pushes and pull requests.
 
 ## Code layout
 
